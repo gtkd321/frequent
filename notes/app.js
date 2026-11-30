@@ -47,7 +47,7 @@ const titleOf = t => { const ls = String(t).split('\n').map(l => l.trim()).filte
 
 // ---------- State ----------
 const KEY = 'fnt';
-const blank = () => ({ v: 1, inbox: [], notes: [], cards: [], cleared: [] });
+const blank = () => ({ v: 1, inbox: [], notes: [], cards: [], cleared: [], seeded: [] });
 let S = blank();
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') S = Object.assign(blank(), s); } catch (e) { /* keep old text untouched */ }
 let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Could not save in this browser. Save a backup file from the menu.'); } }, 100); };
@@ -68,6 +68,24 @@ function syncCards(n) {
   const mine = S.cards.filter(c => c.note === n.id);
   for (const c of mine) if (!qs.includes(c.q)) S.cards.splice(S.cards.indexOf(c), 1);
   for (const q of qs) if (!mine.some(c => c.q === q)) S.cards.push({ id: uid(), note: n.id, q, step: 0, due: addDays(ymd(), 1) });
+}
+// Starter idea notes from seeds.js, each planted once. A deleted or renamed seed never returns,
+// and a note you already have with the same title is left alone unless it is empty.
+function plantSeeds() {
+  if (typeof SEEDS === 'undefined') return;
+  if (!Array.isArray(S.seeded)) S.seeded = [];
+  let n = 0;
+  for (const s of SEEDS) { if (S.seeded.includes(s.title)) continue; S.seeded.push(s.title); const ex = noteByTitle(s.title); if (!ex) { newNote(s.title, s.body); n++; } else if (!ex.body.trim()) { ex.body = s.body; ex.upd = Date.now(); syncCards(ex); n++; } }
+  if (n && !S.mx0) S.mx0 = ymd(); // the rotation starts on the first maxim, "Attention is our most valuable resource."
+  save(); return n;
+}
+// One maxim a day: the "> " lines of notes tagged #maxims, in a fixed daily rotation.
+function maximToday(t) {
+  const all = [];
+  for (const n of S.notes) if (tagsOf(n.body).includes('maxims')) for (const l of n.body.split('\n')) { const m = l.match(/^>\s?(.+)$/); if (m) all.push({ n, t: m[1].replace(/\*\*/g, '').replace(/\[\[|\]\]/g, '').trim() }); }
+  if (!all.length) return null;
+  const k = daysBetween(S.mx0 || t, t);
+  return all[((k % all.length) + all.length) % all.length];
 }
 function ensureNote(title) { return noteByTitle(title) || newNote(title.trim(), ''); }
 function appendDaily(text, src) {
@@ -117,6 +135,8 @@ function render() {
 function today(m) {
   const t = ymd();
   m.append(h('h1', { text: new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) }));
+  const mx = maximToday(t);
+  if (mx) m.append(h('button', { class: 'maxim', onclick: () => go('notes', mx.n.id) }, h('span', { class: 'mx-l' }, 'Maxim for today'), h('span', { class: 'mx-t' }, mx.t), h('span', { class: 'mx-s' }, mx.n.title + ' →')));
   // Capture
   const ta = h('textarea', { class: 'cap', rows: 2, placeholder: 'An idea, a link, a [[Note]]… end with ? to review it', 'aria-label': 'Capture an idea' });
   const add = () => { if (!ta.value.trim()) return ta.focus(); capture(ta.value); ta.value = ''; save(); render(); toast('In your inbox'); $('.cap')?.focus(); };
@@ -451,5 +471,6 @@ function zip(files) {
   return new Blob([...parts, ...central, end], { type: 'application/zip' });
 }
 
+plantSeeds();
 render();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
