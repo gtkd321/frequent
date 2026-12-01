@@ -27,6 +27,8 @@ const SEEDS = [
 - [[Focus]]: attention aimed at one thing
 - [[Time]]: attention spent across days
 - [[Entrepreneurship]]: attention and capital put at risk
+- [[Discomfort]]: the other root, the price of what's worth attending to
+- [[Avoidance]]: where attention leaks when discomfort shows up
 - The whole map: [[Idea tree]]
 
 What is my most valuable resource?
@@ -39,6 +41,113 @@ What is my most valuable resource?
 - Dillard: https://www.themarginalian.org/2013/06/07/annie-dillard-the-writing-life-1/
 - Seneca: https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_2
 - Hormozi: https://www.goodreads.com/author/quotes/19983899.Alex_Hormozi` },
+
+{ title: 'Discomfort', body: `The second root, beside [[Attention]]. Attention is what I spend. Discomfort is the price of the things worth spending it on. Avoiding it is how attention leaks. #idea #maxims
+
+## My story with it
+I grew up around older adults, many of them women, who complained a lot about aches and pain. I couldn't understand what they were going through, so I learned to watch for those cues and treat them as warnings. Later I took the normal soreness of training, especially in my back, as the start of the same damage, and I avoided the very exercises that would have prevented it. Much of what they felt came with age and, likely, with too little conditioning. My soreness is the opposite signal: a body being built, not worn down.
+
+## Ours: training
+> Sore is not broken. Soreness is a receipt for work done.
+> The ache two days later is my body building, not breaking down.
+> My back gets safer by being trained, not by being protected.
+> Their pain was the cost of not moving. Mine is the cost of moving, and it pays back.
+> I can feel it and keep going. Hurt is not always harm.
+> I honor sharp pain and welcome dull effort.
+
+## Ours: social
+> Awkward is the feeling of a new skill, not a verdict.
+> A racing heart before I speak means I'm ready. I'm excited.
+> The room is busy with itself. My discomfort is mostly mine to notice.
+> One awkward ask beats a hundred safe silences.
+
+## Ours: growth
+> The edge of comfort is where learning happens.
+> I don't need to feel ready. I need to start.
+> Discomfort now, freedom later. Comfort now, debt later.
+> What I avoid grows. What I face shrinks.
+> I can do hard things in small doses, every day.
+
+## Quoted
+> "There are more things, Lucilius, likely to frighten us than there are to crush us; we suffer more often in imagination than in reality." — Seneca, Letter 13, On Groundless Fears
+> "The impediment to action advances action. What stands in the way becomes the way." — Marcus Aurelius, Meditations 5.20, trans. Gregory Hays
+> "Hurt does not equal harm." — NHS low back pain guidance
+
+## The evidence
+- Soreness after new or hard exercise (DOMS) usually peaks 24 to 72 hours later and fades within about a week. It's normal, not a sign of injury.
+- Back-pain guidance from the NHS and others says staying active and doing strengthening exercises helps. Resting too much can make back pain worse.
+- Muscle mass falls about 3 to 8% per decade after 30, faster after 60. Resistance training slows or reverses it. Much of the complaining I grew up around was this decline.
+- Social: people told to say "I am excited" before karaoke, a speech or a math test felt more excited and did better than people told to calm down (Brooks, 2014).
+
+## Where the line is
+Dull ache, stiffness, burning in the working muscle, or soreness the next day or two: welcome it. Sharp, shooting or radiating pain, numbness or tingling in a leg, pain that climbs during the set, or feeling clearly worse the next morning: stop and get it checked.
+
+## Branches
+- [[Spotlight effect]]: social discomfort is smaller than it feels
+- [[Volume]]: reps are discomfort repeated until it becomes skill
+- [[Capital at risk]]: risk is discomfort you choose for a reward
+- [[Avoidance]]: downstream, what I do to escape it
+- Next to grow: [[Soreness]], [[Exposure]]
+
+What am I avoiding because it feels uncomfortable, and is it actually harmful?
+
+## Sources
+- Seneca, Letter 13: https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_13
+- Marcus Aurelius 5.20, Hays translation: https://quotle.info/who-said/the-impediment-to-action-advances-action-what-stands-in-the/
+- DOMS timing: https://pmc.ncbi.nlm.nih.gov/articles/PMC164305/
+- Hurt does not equal harm (NHS): https://www.guysandstthomas.nhs.uk/health-information/low-back-pain/physiotherapy-and-exercises
+- Back exercise and staying active: https://www.ncbi.nlm.nih.gov/books/NBK284944/
+- Muscle loss per decade: https://www.scientificamerican.com/article/how-to-keep-muscles-strong-as-you-age/
+- Brooks, Get Excited (2014): https://pubmed.ncbi.nlm.nih.gov/24364682/
+- When to stop: https://www.thatchiro.com/learn/back-pain-safety` },
+
+{ title: 'Avoidance', body: `What I do to escape [[Discomfort]]. It buys relief now and charges it to later, and it pays in [[Attention]]. Downstream of Discomfort, and the main way attention leaks. #idea #maxims
+
+## How the loop works
+Something feels uncomfortable. I step away, or reach for a screen. The relief comes fast, and that relief teaches my brain that stepping away was the right call. Next time the same thing feels a little bigger, and the way out a little more automatic. I never get to learn that it was safe.
+
+## Where I do it
+- **Body:** skipping back work because soreness felt like damage. Avoided movement leads to disuse, and disuse to more pain. That's the loop I watched in the adults I grew up around.
+- **Screens:** reaching for my phone as I get close to home, when nervous energy rises.
+- **Social:** the call not made, the ask not asked.
+- **Work:** the task I keep moving to tomorrow.
+
+## Ours
+> Relief is not the same as rest.
+> Avoidance is a loan, and I pay it back with interest.
+> Every time I stay, my brain learns it was safe.
+> Where my attention runs to shows me what I'm running from.
+> Approach the small version today.
+> I don't have to feel ready to move toward it.
+
+## Quoted
+> "We suffer more often in imagination than in reality." — Seneca, Letter 13
+> "Procrastination ... has a great deal to do with short-term mood repair." — Fuschia Sirois and Timothy Pychyl, 2013
+
+## The evidence
+- Avoidance is negatively reinforced: the relief that follows makes it more likely next time, and it blocks the chance to learn the feared thing is safe. Gradual exposure reverses this.
+- In back pain, the fear-avoidance model describes a cycle: pain read as damage leads to fear, avoidance, disuse and disability. Facing normal activity without catastrophizing leads to recovery.
+- Procrastination works as short-term mood repair. The present self feels better and the future self pays.
+
+## The small approach
+1. Name what I'm avoiding.
+2. Rate how bad I expect it to feel, 0 to 10.
+3. Do two minutes of it.
+4. Rate how it actually felt.
+
+## Links
+- Upstream: [[Discomfort]], the feeling I'm escaping
+- What it costs: [[Attention]], spent on escape instead of the work
+- The way back: [[Volume]], reps of approach; [[Exposure]], small doses on purpose
+
+What am I avoiding right now, and what is the two-minute version?
+
+## Sources
+- Avoidance and negative reinforcement: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5879019/
+- Fear-avoidance model, back pain: https://www.jospt.org/doi/pdfplus/10.2519/jospt.2017.7434
+- Fear-avoidance review (Leeuw et al., 2007): https://pubmed.ncbi.nlm.nih.gov/17180640/
+- Procrastination as mood repair (Sirois and Pychyl, 2013): https://eprints.whiterose.ac.uk/id/eprint/91793/1/
+- Seneca, Letter 13: https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_13` },
 
 { title: 'Spotlight effect', body: `We feel watched far more than we are. Branch of [[Attention]]. #idea #maxims
 
@@ -257,10 +366,12 @@ How many reps did I do this week?
 
 { title: 'Idea tree', body: `The map. Each idea unlocks the next. Gray links are ideas waiting to be written. #map
 
-## Root
+## Roots
 - [[Attention]]: our most valuable resource
+- [[Discomfort]]: the price of what's worth it
 
 ## First branches
+- [[Avoidance]]: escaping discomfort, at attention's expense
 - [[Spotlight effect]]: no one is watching, so you are free to try
 - [[Focus]]: one thing at a time
 - [[Time]]: attention across days
@@ -276,6 +387,8 @@ How many reps did I do this week?
 - [[Listening]]: attention given to another person, Weil's generosity
 - [[Habit]]: attention that no longer needs deciding
 - [[Leverage]]: making one unit of attention do more
+- [[Soreness]]: training discomfort, welcomed
+- [[Exposure]]: social discomfort, taken in small doses
 
 ## People
 - [[Arthur C. Brooks]]

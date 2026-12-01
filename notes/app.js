@@ -76,6 +76,14 @@ function plantSeeds() {
   if (!Array.isArray(S.seeded)) S.seeded = [];
   let n = 0;
   for (const s of SEEDS) { if (S.seeded.includes(s.title)) continue; S.seeded.push(s.title); const ex = noteByTitle(s.title); if (!ex) { newNote(s.title, s.body); n++; } else if (!ex.body.trim()) { ex.body = s.body; ex.upd = Date.now(); syncCards(ex); n++; } }
+  // One-time update: make Discomfort the second root in notes planted before it existed. Only touches untouched lines.
+  if (!S.seeded.includes('two-roots')) { S.seeded.push('two-roots');
+    const tree = noteByTitle('Idea tree'), att = noteByTitle('Attention');
+    const r1 = '## Root\n- [[Attention]]: our most valuable resource\n';
+    if (tree && tree.body.includes(r1) && !tree.body.includes('[[Discomfort]]')) { tree.body = tree.body.replace(r1, "## Roots\n- [[Attention]]: our most valuable resource\n- [[Discomfort]]: the price of what's worth it\n"); tree.upd = Date.now(); n++; }
+    const r2 = '- The whole map: [[Idea tree]]';
+    if (att && att.body.includes(r2) && !att.body.includes('[[Discomfort]]')) { att.body = att.body.replace(r2, "- [[Discomfort]]: the other root, the price of what's worth attending to\n- [[Avoidance]]: where attention leaks when discomfort shows up\n" + r2); att.upd = Date.now(); n++; }
+  }
   if (n && !S.mx0) S.mx0 = ymd(); // the rotation starts on the first maxim, "Attention is our most valuable resource."
   save(); return n;
 }
