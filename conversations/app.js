@@ -62,6 +62,7 @@ let tab = 'today', current = null, from = 'today';
 
 function setTab(t) {
   tab = t; current = null;
+  if (t === 'people') { peopleQuery = ''; peopleTag = ''; }
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   render(); main.focus({ preventScroll: true }); scrollTo(0, 0);
 }
@@ -74,7 +75,8 @@ function render() {
   main.replaceChildren();
   if (tab === 'today') return renderPractice(current || pickToday(), true);
   if (tab === 'scripts') return current ? renderPractice(current, false) : renderScripts();
-  if (tab === 'experts') return renderExperts();
+  if (tab === 'people') return renderPeople();
+  if (tab === 'insights' || tab === 'experts') return renderInsights();
 }
 
 function bubble(who, text, extra) {
@@ -144,7 +146,7 @@ function renderPractice(sc, isToday) {
     fb.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
-  if (isToday) main.append(h('p', { class: 'foot' }, footText()));
+  if (isToday) { main.append(maximOfDay()); main.append(h('p', { class: 'foot' }, footText())); }
 }
 
 const footText = () => `${S.total} rep${S.total === 1 ? '' : 's'} \u00b7 ${S.bestTotal} best move${S.bestTotal === 1 ? '' : 's'}`;
@@ -155,6 +157,7 @@ function logReal(sc, kind, btn) {
   const n = (r.typical || 0) + (r.warm || 0) + (r.cold || 0);
   btn.parentElement.querySelectorAll('.chip').forEach(c => c.disabled = true);
   btn.classList.add('on');
+  btn.parentElement.append(h('button', { class: 'btn ghost sm', onclick: e => { e.currentTarget.remove(); logFromPractice(sc, kind); } }, '+ Note it on a person'));
   toast(n >= 5 ? `Logged. This script now uses your ${n} real tries.` : `Logged. ${5 - n} more and this script uses your real numbers.`);
 }
 
@@ -173,9 +176,7 @@ function renderScripts() {
   }
 }
 
-function renderExperts() {
-  main.append(h('h1', {}, 'The experts'));
-  main.append(h('p', { class: 'sub' }, 'Every move is graded by one of these ideas. Tap a name anywhere to see it.'));
+function renderExpertCards() {
   const list = h('div', { class: 'experts' });
   for (const [id, e] of Object.entries(EXPERTS)) {
     const uses = SCRIPTS.reduce((n, s) => n + s.replies.reduce((m, r) => m + r.moves.filter(x => x.by === id).length, 0), 0) + (id === 'loewenstein' ? SCRIPTS.filter(s => s.loop).length : 0);
@@ -185,7 +186,34 @@ function renderExperts() {
       h('p', { class: 'hint' }, id === 'loewenstein' ? `Shapes ${uses} curiosity loops` : `Grades ${uses} moves`)));
   }
   main.append(list);
-  main.append(h('p', { class: 'foot' }, 'Reply odds are estimates written from these ideas, not measured rates. Log your real tries and each script switches to your own numbers after five.'));
+}
+
+// ---------- Maxims ----------
+function maximCard(m) {
+  return h('article', { class: 'maxim' + (m.cat === 'nd' ? ' nd' : '') },
+    h('p', { class: 'mx-k' }, MAXIM_CATS[m.cat]),
+    h('h3', {}, m.t), h('p', {}, m.why),
+    h('p', { class: 'mx-src' }, h('a', { href: m.src[1], target: '_blank', rel: 'noopener' }, m.src[0]), ...(m.by && EXPERTS[m.by] && !m.src[0].includes(EXPERTS[m.by].name) ? [' \u00b7 ', expertTag(m.by)] : [])),
+    m.nd ? h('div', { class: 'ndc' }, h('p', { class: 'ndc-h' }, 'Neurodivergent callout'), h('p', {}, m.nd),
+      m.ndSrc ? h('p', { class: 'mx-src' }, h('a', { href: m.ndSrc[1], target: '_blank', rel: 'noopener' }, m.ndSrc[0])) : null) : null);
+}
+function maximOfDay() {
+  const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+  const m = MAXIMS[day % MAXIMS.length];
+  return h('section', { class: 'mx-day' }, h('p', { class: 'lab' }, 'Maxim for today'), maximCard(m),
+    h('button', { class: 'btn ghost sm', onclick: () => { maximCat = ''; setTab('insights'); setTimeout(() => { const g = $('#maxims'); if (g) g.scrollIntoView(); }, 0); } }, `All ${MAXIMS.length} maxims`));
+}
+let maximCat = '';
+function renderMaxims() {
+  main.append(h('p', { class: 'group', id: 'maxims' }, 'Maxims'));
+  main.append(h('p', { class: 'sub' }, 'Short rules for listening and talking, with callouts for autistic, ADHD and other neurodivergent people and the people who talk with them.'));
+  const box = h('div', { class: 'maxims' });
+  const chips = h('div', { class: 'filters' });
+  const draw = () => {
+    chips.replaceChildren(...[['', 'All'], ...Object.entries(MAXIM_CATS)].map(([k, l]) => h('button', { class: 'chip' + (maximCat === k ? ' on' : ''), 'aria-pressed': String(maximCat === k), onclick: () => { maximCat = k; draw(); } }, l)));
+    box.replaceChildren(...MAXIMS.filter(m => !maximCat || m.cat === maximCat || (maximCat === 'nd' && m.nd)).map(maximCard));
+  };
+  draw(); main.append(chips, box);
 }
 
 function openExpert(id) {
