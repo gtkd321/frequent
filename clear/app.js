@@ -154,6 +154,8 @@ function today() {
     h('div', { class: 'qrow' }, name, cnt),
     h('div', { class: 'routes' }, ['return', 'donate', 'trash'].map(r => h('button', { class: 'btn green', type: 'button', 'data-route': r, text: ROUTES[r], onclick: () => go(r) })))));
 
+  const kl = keepLine(); if (kl) m.append(kl);
+
   // Sales at a glance
   const os = openSales();
   if (os.length) m.append(h('section', { class: 'card' }, h('h2', { text: 'Sales in progress' }),
@@ -493,6 +495,139 @@ function mind() {
     h('p', { class: 'foot' }, 'If worry about the future or the house takes up a lot of your day, a therapist trained in CBT can help. The ', h('a', { href: 'https://hoarding.iocdf.org/about-hoarding/how-is-hoarding-disorder-treated/', target: '_blank', rel: 'noopener', text: 'IOCDF' }), ' explains how that works.'));
 }
 
+// ---------- Keep: what it costs to keep something where it is ----------
+// What you paid is gone either way (sunk cost), so it never enters the math. Only what keeping costs from here on.
+const SIZES = [['Pocket', 0.1], ['Shoebox', 0.5], ['Box', 2], ['Chair', 4], ['Furniture', 10]];
+const HANDLE = [['Never', 0], ['Sometimes', 5], ['Often', 20]];          // minutes a month moving, cleaning around, digging past it
+const PINGS = [['Never', 0], ['Weekly', 1], ['Daily', 7], ['Many a day', 20]]; // times a week it catches your eye or nags
+S.keep = Array.isArray(S.keep) ? S.keep : [];
+S.keepCfg = Object.assign({ rate: 1, wage: 0 }, S.keepCfg || {});
+const homeWage = () => { // average dollars an hour from Frequent Home's daily log, last 60 days
+  try { const d = (JSON.parse(localStorage.getItem('frequent-home-v1') || '{}').days) || {}; const from = addDays(ymd(), -60); let e = 0, hr = 0;
+    for (const [k, v] of Object.entries(d)) if (k >= from && v && v.hours > 0) { e += Number(v.earned) || 0; hr += Number(v.hours) || 0; }
+    return hr >= 3 ? Math.round(e / hr) : 0; } catch (e) { return 0; }
+};
+const wage = () => S.keepCfg.wage || homeWage() || 15;
+const wageSrc = () => S.keepCfg.wage ? 'your number' : homeWage() ? 'from Frequent Home' : 'a starting guess';
+const kMonth = k => k.sqft * S.keepCfg.rate + k.min / 60 * wage();   // dollars a month
+const kActive = k => !k.gone && !(k.sale && S.sales.some(s => s.id === k.sale && s.closed));
+const kDays = k => Math.max(0, daysBetween(k.d, ymd()));
+const money = n => n >= 10 ? '$' + Math.round(n).toLocaleString() : '$' + n.toFixed(2);
+function keepTotals() {
+  const a = S.keep.filter(kActive), g = S.keep.filter(k => !kActive(k));
+  const sum = (l, f) => l.reduce((s, k) => s + f(k), 0);
+  return { n: a.length, month: sum(a, kMonth), mins: sum(a, k => k.min), pings: sum(a, k => k.pings), sqft: sum(a, k => k.sqft),
+    sofar: sum(a, k => kMonth(k) * kDays(k) / 30), maybe: a.filter(k => k.maybe).length, freedMonth: sum(g, kMonth), freedPings: sum(g, k => k.pings), gone: g.length };
+}
+function keepLine() {
+  const t = keepTotals(); if (!t.n && !t.gone) return null;
+  return h('section', { class: 'card keep-sum', role: 'button', tabindex: '0', onclick: () => go_('keep') },
+    h('h2', { text: 'Cost to keep' }),
+    h('p', { class: 'hint', text: t.n ? `${plural(t.n, 'tagged thing')} ${t.n === 1 ? 'costs' : 'cost'} about ${money(t.month)} a month, ${t.mins} minutes a month and ${plural(t.pings, 'attention ping')} a week.` : 'Nothing tagged right now.' }),
+    t.gone ? h('p', { class: 'hint', style: 'margin:0;color:var(--green)', text: `Freed so far: ${money(t.freedMonth)} a month and ${plural(t.freedPings, 'ping')} a week.` }) : null);
+}
+function pickRow(opts, cur, on) {
+  const row = h('div', { class: 'chips' });
+  const paint = v => row.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', Number(c.dataset.v) === v));
+  for (const [t, v] of opts) row.append(h('button', { class: 'chip', type: 'button', 'data-v': String(v), text: t, onclick: () => { on(v); paint(v); } }));
+  paint(cur); return row;
+}
+function keepSheet(k) {
+  const isNew = !k; k = k || { id: uid(), d: ymd(), n: '', sqft: 2, min: 5, pings: 1, paid: 0, resale: 0, maybe: false, gone: null, sale: null };
+  const d = { ...k };
+  const [l1, name] = field('What is it?', 'e.g. old exercise bike'); name.value = d.n;
+  const num = (label, v, ph) => { const i = h('input', { class: 'inp', type: 'number', min: '0', inputmode: 'decimal', placeholder: ph, 'aria-label': label }); if (v) i.value = String(v); return [lab(label), i]; };
+  const [l5, paid] = num('What you paid (optional)', d.paid, '$'), [l6, resale] = num('What it would sell for today (optional)', d.resale, '$');
+  const live = h('p', { class: 'keep-live' });
+  const paintLive = () => { const m = d.sqft * S.keepCfg.rate + d.min / 60 * wage(); live.replaceChildren('Keeping it costs about ', h('b', { text: money(m) }), ' a month, ', h('b', { text: `${d.min} min` }), ' a month and ', h('b', { text: `${d.pings} pings` }), ' a week.'); };
+  const err = h('p', { class: 'hint', style: 'color:var(--red);margin:6px 0 0' });
+  const maybe = chk(d.maybe, 'It sits in a Maybe pile', 'Each day undecided adds to decision debt.', null, e => { d.maybe = !d.maybe; e.currentTarget.classList.toggle('on', d.maybe); e.currentTarget.querySelector('.box').textContent = d.maybe ? '✓' : ''; });
+  openSheet(isNew ? 'Tag something to price it' : k.n,
+    h('p', { class: 'sh-cue', text: "Not what it cost you. What it costs to keep it where it is." }),
+    l1, name,
+    lab('How much space'), pickRow(SIZES, d.sqft, v => { d.sqft = v; paintLive(); }),
+    lab('How often you move it, clean around it or dig past it'), pickRow(HANDLE, d.min, v => { d.min = v; paintLive(); }),
+    lab('How often it catches your eye or nags'), pickRow(PINGS, d.pings, v => { d.pings = v; paintLive(); }),
+    h('div', { style: 'margin-top:10px' }, maybe),
+    h('details', { class: 'more' }, h('summary', { text: 'Price (optional)' }), l5, paid, l6, resale),
+    live, err,
+    h('div', { style: 'margin-top:12px' }, h('button', { class: 'btn go wide', type: 'button', text: isNew ? 'Start the meter' : 'Save', onclick: () => {
+      d.n = name.value.trim(); if (!d.n) { err.textContent = 'Name it first.'; return; }
+      d.paid = Math.max(0, Number(paid.value) || 0); d.resale = Math.max(0, Number(resale.value) || 0);
+      Object.assign(k, d); if (isNew) S.keep.push(k); save(); closeSheet(); render();
+      toast(isNew ? `Meter running on ${k.n}` : 'Saved');
+    } })),
+    isNew ? null : h('button', { class: 'btn ghost', type: 'button', style: 'margin-top:8px', text: 'Remove the tag (keep the thing)', onclick: () => { const i = S.keep.indexOf(k); S.keep.splice(i, 1); save(); closeSheet(); render(); toast('Tag removed', () => { S.keep.splice(i, 0, k); save(); render(); }); } }));
+  paintLive(); if (isNew) name.focus();
+}
+function decideSheet(k) {
+  const flow = h('div');
+  const end = (t, act) => flow.replaceChildren(h('p', { style: 'margin:0 0 12px', text: t }), act);
+  const outBtns = () => h('div', { class: 'routes' }, ['return', 'donate', 'trash'].map(r => h('button', { class: 'btn green', type: 'button', text: ROUTES[r], onclick: () => { closeSheet(); keepOut(k, r); } })),
+    h('button', { class: 'btn', type: 'button', text: 'Start a sale', onclick: () => { closeSheet(); keepSale(k); } }));
+  const keepBtn = h('button', { class: 'btn', type: 'button', text: 'Keep it, and give it a home', onclick: () => { k.maybe = false; k.kept = ymd(); save(); closeSheet(); render(); mindDone('keep', `Decided to keep ${k.n}`); } });
+  const ask = (q, yes, no) => flow.replaceChildren(h('p', { style: 'margin:0 0 10px;font-weight:600', text: q }), h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', text: 'Yes', onclick: yes }), h('button', { class: 'btn', type: 'button', text: 'No', onclick: no })));
+  const price = k.resale ? money(k.resale) : 'what it would sell for';
+  ask(`If you didn't own it, would you buy it today for ${price}?`,
+    () => end('Then it earns its place. Give it a home where you can find it, and the meter keeps running fairly.', keepBtn),
+    () => ask('Could you get one again for under $20 in under 20 minutes?',
+      () => end('Let it go. If you ever need one, it is cheap and close.', outBtns()),
+      () => ask('Is it for emergencies, like a first aid kit or jumper cables?',
+        () => end('Keep it on the Ready shelf. Emergency gear is the exception.', keepBtn),
+        () => end('Not worth the meter. Pick how it leaves.', outBtns()))));
+  openSheet(`Decide: ${k.n}`,
+    h('p', { class: 'sh-cue', text: 'Owning something makes it feel worth more than it is. These questions price it as if it were not yours yet.' }),
+    k.paid ? h('p', { class: 'hint', text: `You paid ${money(k.paid)}. That money is spent whether it stays or goes, so it doesn't get a vote.` }) : null,
+    flow,
+    h('p', { class: 'src', style: 'margin-top:12px' }, 'Based on the ', h('a', { href: 'https://web.mit.edu/curhan/www/docs/Articles/15341_Readings/Behavioral_Decision_Theory/Kahneman_et_al_1990_Experimental_tests.pdf', target: '_blank', rel: 'noopener', text: 'endowment effect' }), ', the ', h('a', { href: 'https://cognition.aau.at/bg/BA/Arkes%20&%20Blumer%201985.pdf', target: '_blank', rel: 'noopener', text: 'sunk cost effect' }), ' and the ', h('a', { href: 'https://www.theminimalists.com/jic/', target: '_blank', rel: 'noopener', text: '20/20 rule' }), '.'));
+}
+function keepOut(k, route) {
+  const e = logOut(k.n, route, 1, 0); k.gone = { d: ymd(), route };
+  addEv(e, `+${e.p} momentum · freed ${money(kMonth(k))}/mo`, () => { k.gone = null; });
+}
+function keepSale(k) {
+  if (openSales().some(s => s.n.toLowerCase() === k.n.toLowerCase())) { toast('That one is already for sale.'); go_('sell'); return; }
+  const s = { id: uid(), n: k.n, c: 1, start: ymd(), steps: [null, null, null, null, null, null], listing: '', closed: null };
+  S.sales.push(s); k.sale = s.id;
+  addEv({ k: 'start', n: k.n, sale: s.id, p: 1 }, `+1 momentum · ${k.n} is on the board. The meter stops when it's gone.`, () => { S.sales = S.sales.filter(x => x.id !== s.id); k.sale = null; });
+  go_('sell');
+}
+function keepSettings() {
+  const r = h('input', { class: 'inp', type: 'number', min: '0', step: '0.25', inputmode: 'decimal', value: String(S.keepCfg.rate), 'aria-label': 'Dollars per square foot per month' });
+  const w = h('input', { class: 'inp', type: 'number', min: '0', inputmode: 'decimal', value: S.keepCfg.wage ? String(S.keepCfg.wage) : '', placeholder: String(homeWage() || 15), 'aria-label': 'Your time, dollars an hour' });
+  openSheet('How the meter prices things',
+    lab('Space: dollars per square foot a month'), r,
+    h('p', { class: 'hint', text: 'What a square foot of your room is worth to you. $1 is a plain starting guess, near what small storage units charge.' }),
+    lab('Time: your hour in dollars'), w,
+    h('p', { class: 'hint', text: homeWage() ? `Leave blank to use ${money(homeWage())} an hour from your Frequent Home log.` : 'Leave blank to use $15. Once Frequent Home has a few logged days, it uses your real hourly earnings.' }),
+    h('p', { class: 'hint', text: 'Attention pings stay as a count, not dollars. They draw from the same attention your Notes Attention card is about.' }),
+    h('button', { class: 'btn go wide', type: 'button', style: 'margin-top:10px', text: 'Save', onclick: () => { S.keepCfg.rate = Math.max(0, Number(r.value) || 0); S.keepCfg.wage = Math.max(0, Number(w.value) || 0); save(); closeSheet(); render(); } }));
+}
+function keep() {
+  const m = $('#main'); m.replaceChildren(); const t = keepTotals();
+  m.append(h('h1', { text: 'Cost to keep' }), h('p', { class: 'sub', text: 'What you paid is gone either way. This counts what keeping it costs from here on.' }));
+  m.append(h('section', { class: 'mom keep-mom' },
+    h('div', {}, h('div', { class: 'big', text: money(t.month) }), h('div', { class: 'lbl', text: 'a month to keep' })),
+    h('div', { class: 'score' },
+      h('div', {}, h('b', { text: t.mins }), h('span', { text: 'min a month' })),
+      h('div', {}, h('b', { text: t.pings }), h('span', { text: 'pings a week' })),
+      h('div', {}, h('b', { text: Math.round(t.sqft * 10) / 10 }), h('span', { text: 'sq ft' })),
+      h('div', {}, h('b', { text: t.maybe }), h('span', { text: 'undecided' }))),
+    h('p', { class: 'hint', style: 'grid-column:1/-1;margin:8px 0 0', text: t.n ? `Running total since you tagged them: about ${money(t.sofar)}.` : 'Tag one thing that bugs you. The meter starts today.' }),
+    t.gone ? h('p', { class: 'hint', style: 'grid-column:1/-1;margin:2px 0 0;color:var(--green)', text: `Freed: ${money(t.freedMonth)} a month, ${plural(t.freedPings, 'ping')} a week, ${plural(t.gone, 'thing')} gone.` }) : null));
+  m.append(h('button', { class: 'btn go wide', type: 'button', style: 'margin-top:14px', text: '+ Tag something', onclick: () => keepSheet() }));
+  const a = S.keep.filter(kActive).sort((x, y) => kMonth(y) + y.pings - kMonth(x) - x.pings);
+  if (a.length) m.append(h('h2', { text: 'Costing you now' }), h('div', { class: 'list' }, a.map(k => h('div', { class: 'ent keep-ent' },
+    h('button', { class: 'what kbtn', type: 'button', 'aria-label': 'Edit ' + k.n, onclick: () => keepSheet(k) }, k.n,
+      k.maybe ? h('span', { class: 'tag t', text: 'Maybe' }) : null, k.sale ? h('span', { class: 'tag n', text: 'For sale' }) : null,
+      h('small', { text: `${money(kMonth(k))}/mo · ${k.pings} pings/wk · ${kDays(k) ? plural(kDays(k), 'day') + (k.maybe ? ' undecided' : ' on the meter') : 'tagged today'}` })),
+    k.sale ? null : h('button', { class: 'btn', type: 'button', text: 'Decide', onclick: () => decideSheet(k) })))));
+  const g = S.keep.filter(k => !kActive(k)).reverse();
+  if (g.length) m.append(h('details', { class: 'card more' }, h('summary', { text: `Gone (${g.length})` }), h('div', { class: 'list', style: 'margin-top:8px' }, g.slice(0, 30).map(k => h('div', { class: 'ent' }, h('div', { class: 'what' }, k.n, h('small', { text: `Freed ${money(kMonth(k))}/mo · ${k.pings} pings/wk` })))))));
+  m.append(h('button', { class: 'btn ghost', type: 'button', style: 'margin-top:14px', text: 'How the meter prices things', onclick: keepSettings }),
+    h('p', { class: 'foot' }, 'Clutter in view competes for attention in the visual cortex (', h('a', { href: 'https://pubmed.ncbi.nlm.nih.gov/21228167/', target: '_blank', rel: 'noopener', text: 'McMains and Kastner, 2011' }), '), and people who describe home as cluttered show flatter daily stress-hormone curves (', h('a', { href: 'http://www.ncbi.nlm.nih.gov/pubmed/19934011', target: '_blank', rel: 'noopener', text: 'Saxbe and Repetti, 2010' }), '). The dollar figures are your own estimates, not measurements.'));
+}
+
 // ---------- Backup, restore, about ----------
 function download(name, text, type) {
   const a = h('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
@@ -506,6 +641,7 @@ function restore(file) {
     S.ev.sort((a, c) => a.t - c.t);
     const sids = new Set(S.sales.map(s => s.id)); for (const s of b.sales || []) if (!sids.has(s.id)) S.sales.push(s);
     for (const z of b.zones || []) { const mine = S.zones.find(x => x.id === z.id); if (!mine) S.zones.push(z); else for (const k of ['before', 'after', 'mom']) if (!mine[k] && z[k]) mine[k] = z[k]; }
+    { const kids = new Set(S.keep.map(x => x.id)); for (const x of b.keep || []) if (x && x.id && !kids.has(x.id)) S.keep.push(x); }
     if (b.mind) { for (const k of ['ants', 'circle', 'worries', 'seen']) { const ids = new Set(S.mind[k].map(x => x.id)); for (const x of b.mind[k] || []) if (!ids.has(x.id)) S.mind[k].push(x); }
       Object.assign(S.mind.ready, b.mind.ready || {}); for (const [i, v] of Object.entries(b.mind.talks || {})) if (!S.mind.talks[i]) S.mind.talks[i] = v; }
     save(); paintMo(); render(); toast('Backup added. Nothing was erased.');
@@ -520,6 +656,7 @@ function about() {
     h('p', { text: 'Each item out is +2 momentum (up to +10 for a bundle), and a sale adds +3. Sell steps earn +1 to +5, and the scary ones (posting, answering buyers) pay the most. Photos and Mom checks on the Zones tab earn more.' }),
     h('p', { text: 'Every sale has a 14-day timer. When it runs out, tap Donate instead. It still counts, so selling never keeps stuff in your room.' }),
     h('p', { text: 'The Mind tab has short exercises for worry, the long game with your parents and what comes in. Each is +1, so stuff leaving still counts most.' }),
+    h('p', { text: 'The Keep tab prices what it costs to keep something where it is: space, handling time and how often it nags you. What you paid never counts, because it is spent either way. Letting a tagged thing go shows what you freed.' }),
     h('p', { text: 'Momentum fades by a seventh each day. It never goes negative, and one bag out the door brings it back.' }),
     h('p', { class: 'hint', text: 'Everything is saved in this browser only. Use Save a backup file in the menu now and then, especially before switching phones.' }),
     h('div', { style: 'margin-top:14px' }, h('button', { class: 'btn go wide', type: 'button', text: 'Got it', onclick: closeSheet })));
@@ -529,7 +666,7 @@ function about() {
 
 // ---------- Tabs ----------
 let tab = 'today';
-const VIEWS = { today, sell, zones, mind, history };
+const VIEWS = { today, sell, keep, zones, mind, history };
 const render = () => VIEWS[tab]();
 function go_(t) { tab = t; document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); render(); scrollTo(0, 0); }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => go_(b.dataset.tab));
