@@ -73,6 +73,7 @@ const LIB = [
   ['rower', 'Rowing machine', 'cardio', 'time', [6], 'Legs, then lean, then arms. Reverse that order on the way back.'],
   ['elliptical', 'Elliptical', 'cardio', 'time', [6], 'Smooth strides. Push and pull the handles to bring in the upper body.'],
   ['jogwalk', 'Jog-walk intervals', 'cardio', 'time', [6], 'Jog 1 minute, walk 1–2 minutes, repeat. The classic road to a 5K.'],
+  ['breathe', 'Slow breathing', 'mob', 'time', [5], 'In through the nose for 5 seconds, out for 5. Let the belly rise first. The pacer keeps the rhythm.'],
   ['chintuck', 'Chin tuck', 'mob', 'body', [0, 10, 2], 'Glide your head straight back, as if making a double chin. Hold 3 seconds.'],
   ['catcow', 'Cat-cow', 'mob', 'body', [0, 8, 1], 'On hands and knees, round your back slowly, then let it sag gently. Move with your breath.'],
   ['hip9090', '90/90 hip switch', 'mob', 'body', [0, 8, 2], 'Sit with both knees bent at 90°. Rotate both knees to the other side and back.'],
@@ -87,7 +88,7 @@ const TWISTS = {
   hold: ['Standard', 'Longer hold', 'Harder angle', 'Add a reach'],
   time: ['Standard', 'Intervals', 'Incline or resistance up', 'Faster pace'],
 };
-const twistsFor = ex => ex.k === 'time' ? TWISTS.time : ex.u === 'sec' ? TWISTS.hold : TWISTS.lift;
+const twistsFor = ex => ex.id === 'breathe' ? ['Standard', 'After a workout', 'Before bed', 'Lying down'] : ex.k === 'time' ? TWISTS.time : ex.u === 'sec' ? TWISTS.hold : TWISTS.lift;
 
 // ---------- Saved progress ----------
 const KEY = 'fwo';
@@ -277,7 +278,7 @@ function today() {
   // Today
   const todays = S.log.filter(e => e.d === t);
   show(
-    mom, weighRow(), card,
+    mom, calmCard(), weighRow(), card,
     h('h2', { text: 'Your frequent' }), favBox,
     fav.length ? h('p', { class: 'hint', text: '+ Log repeats what you did last time. Tap a name to change weight, reps or the twist.' }) : null,
     todays.length ? h('h2', { text: `Today · ${todayN} logged` }) : null,
@@ -392,6 +393,8 @@ function sheet(ex, presetTwist) {
       stepper('Sets', v.s, 1, 1, x => v.s = x));
 
   if (ex.k === 'load') warm = warmBox(ex, () => v.w);
+  // Slow breathing gets a pacer; when it stops, the minutes fill in.
+  if (ex.id === 'breathe') warm = pacer(() => v.m, m => { v.m = m; const i = steps.querySelector('input'); if (i) i.value = fmtNum(m); });
   paintTwists(); paintFeel(); paintPrev();
   const box = h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-label': ex.n },
     h('div', { class: 'sh-h' }, h('h2', { text: ex.n }), h('button', { class: 'close', type: 'button', 'aria-label': 'Close', text: '×', onclick: closeSheet })),
