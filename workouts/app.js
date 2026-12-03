@@ -74,6 +74,7 @@ const LIB = [
   ['elliptical', 'Elliptical', 'cardio', 'time', [6], 'Smooth strides. Push and pull the handles to bring in the upper body.'],
   ['jogwalk', 'Jog-walk intervals', 'cardio', 'time', [6], 'Jog 1 minute, walk 1–2 minutes, repeat. The classic road to a 5K.'],
   ['breathe', 'Slow breathing', 'mob', 'time', [5], 'In through the nose for 5 seconds, out for 5. Let the belly rise first. The pacer keeps the rhythm.'],
+  ['yoga', 'Yoga', 'mob', 'time', [15], 'Slow flow, breath leading the movement. Any class or video counts. End with a few minutes lying still.'],
   ['chintuck', 'Chin tuck', 'mob', 'body', [0, 10, 2], 'Glide your head straight back, as if making a double chin. Hold 3 seconds.'],
   ['catcow', 'Cat-cow', 'mob', 'body', [0, 8, 1], 'On hands and knees, round your back slowly, then let it sag gently. Move with your breath.'],
   ['hip9090', '90/90 hip switch', 'mob', 'body', [0, 8, 2], 'Sit with both knees bent at 90°. Rotate both knees to the other side and back.'],
@@ -88,7 +89,7 @@ const TWISTS = {
   hold: ['Standard', 'Longer hold', 'Harder angle', 'Add a reach'],
   time: ['Standard', 'Intervals', 'Incline or resistance up', 'Faster pace'],
 };
-const twistsFor = ex => ex.id === 'breathe' ? ['Standard', 'After a workout', 'Before bed', 'Lying down'] : ex.k === 'time' ? TWISTS.time : ex.u === 'sec' ? TWISTS.hold : TWISTS.lift;
+const twistsFor = ex => ex.id === 'breathe' ? ['Standard', 'After a workout', 'Before bed', 'Lying down'] : ex.id === 'yoga' ? ['Standard', 'Sun salutations', 'Restorative', 'Yin (long holds)', 'Class'] : ex.k === 'time' ? TWISTS.time : ex.u === 'sec' ? TWISTS.hold : TWISTS.lift;
 
 // ---------- Saved progress ----------
 const KEY = 'fwo';
@@ -129,7 +130,8 @@ function fmtSet(ex, e) {
   if (ex.k === 'time') return `${fmtNum(e.m)} min`;
   const reps = ex.u === 'sec' ? `${e.r} s` : ex.u === 'lengths' ? `${e.r} lengths` : e.r;
   const core = ex.k === 'load' ? `${fmtNum(e.w)} lb × ${reps}` : `${reps}`;
-  return e.s > 1 ? `${core} × ${e.s}` : core;
+  const main = e.s > 1 ? `${core} × ${e.s}` : core;
+  return e.bo ? `${main} + burnout ${fmtNum(e.bo.w)} × ${e.bo.r}` : main;
 }
 const startOf = ex => ex.k === 'time' ? { m: ex.d[0] } : { w: ex.d[0], r: ex.d[1], s: ex.d[2] };
 
@@ -144,6 +146,9 @@ function addLog(ex, vals, twist, feel, note) {
 function quickLog(ex) {
   const last = lastOf(ex.id);
   const vals = last ? (ex.k === 'time' ? { m: last.m } : { w: last.w, r: last.r, s: last.s }) : startOf(ex);
+  // A skip only lasts for that day; on a new day the burnout comes back.
+  const lb = last && (last.bo || (last.d !== ymd() ? lastBurn(ex.id) : null));
+  if (ex.k === 'load' && lb) vals.bo = { w: burnW(ex, vals.w), r: lb.r };
   const go = () => addLog(ex, vals, last ? last.tw || 'Standard' : 'Standard', '', '');
   // The first weighted log of the day asks for the two warm-up sets first.
   if (ex.k === 'load' && vals.w > 0 && !S.log.some(e => e.ex === ex.id && e.d === ymd())) warmPrompt(ex, vals, go); else go();
@@ -157,6 +162,23 @@ const roundW = w => { const st = w < 40 ? 2.5 : 5; return Math.max(st, Math.roun
 // Barbell lifts never warm up below the empty 45 lb bar.
 const BAR = ['zercher', 'deadlift'];
 const warmSets = (max, bar) => WARM.map(([f, r]) => ({ pct: Math.round(f * 100), w: bar ? Math.max(45, roundW(max * f)) : roundW(max * f), r }));
+// ---------- Burnout: after the working sets, half the weight for as many reps as you can ----------
+// Standard for every weighted exercise. It is on by default; "Skip today" turns it off for one log.
+const BURN = { pct: 0.5, reps: 20 };
+const burnW = (ex, w) => BAR.includes(ex.id) ? Math.max(45, roundW(w * BURN.pct)) : roundW(w * BURN.pct);
+const lastBurn = id => { for (let i = S.log.length - 1; i >= 0; i--) if (S.log[i].ex === id && S.log[i].bo) return S.log[i].bo; return null; };
+function burnBox(ex, getW, st) {
+  const box = h('div', { class: 'burn' });
+  const paint = () => {
+    const w = burnW(ex, getW());
+    const toggle = h('button', { class: 'chip' + (st.on ? ' on' : ''), type: 'button', 'aria-pressed': String(st.on), text: st.on ? '✓ Burnout' : 'Skipped today', onclick: () => { st.on = !st.on; paint(); } });
+    box.replaceChildren(
+      h('p', { class: 'lab', text: 'Then a burnout · light weight, high reps' }),
+      h('div', { class: 'burn-r' }, toggle, h('span', { class: 'hint', text: st.on ? `${fmtNum(w)} lb, as many as you can (aim ${BURN.reps}+)` : 'Tap to add it back' })),
+      ...(st.on ? [h('div', { class: 'steps one' }, stepper('Burnout reps', st.r, 1, 1, x => st.r = x))] : []));
+  };
+  paint(); box.repaint = paint; return box;
+}
 function warmBox(ex, getW) {
   const box = h('div', { class: 'warm' });
   const ticked = new Set();
@@ -174,12 +196,21 @@ function warmBox(ex, getW) {
 }
 function warmPrompt(ex, vals, go) {
   closeSheet(); $('#toast').classList.remove('on');
+  const lb = lastBurn(ex.id);
+  const st = { on: true, r: lb ? lb.r : BURN.reps };
+  const goBtn = h('button', { class: 'btn go wide', type: 'button' });
+  const paintGo = () => { const v = Object.assign({}, vals); if (st.on) v.bo = { w: burnW(ex, vals.w), r: st.r }; else delete v.bo; goBtn.textContent = `Warmed up · log ${fmtSet(ex, v)}`; return v; };
+  const burn = burnBox(ex, () => vals.w, st);
+  burn.addEventListener('click', () => setTimeout(paintGo)); burn.addEventListener('input', () => setTimeout(paintGo));
+  const finish = () => { const v = paintGo(); delete vals.bo; Object.assign(vals, v); closeSheet(); go(); };
+  goBtn.onclick = finish; paintGo();
   const box = h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Warm up for ' + ex.n },
     h('div', { class: 'sh-h' }, h('h2', { text: ex.n }), h('button', { class: 'close', type: 'button', 'aria-label': 'Close', text: '×', onclick: closeSheet })),
     warmBox(ex, () => vals.w),
     h('p', { class: 'hint', text: 'Tap each warm-up set as you finish it. Warm-ups are not logged.' }),
-    h('div', { style: 'margin-top:16px' }, h('button', { class: 'btn go wide', type: 'button', text: `Warmed up · log ${fmtSet(ex, vals)}`, onclick: () => { closeSheet(); go(); } })),
-    h('button', { class: 'btn wide skip', type: 'button', text: 'Skip warm-up and log', onclick: () => { closeSheet(); go(); } }));
+    burn,
+    h('div', { style: 'margin-top:16px' }, goBtn),
+    h('button', { class: 'btn wide skip', type: 'button', text: 'Skip warm-up and log', onclick: finish }));
   const wrap = h('div', { class: 'modal', onclick: e => { if (e.target === wrap) closeSheet(); } }, box);
   document.body.append(wrap);
   setTimeout(() => box.querySelector('.btn.go').focus({ preventScroll: true }), 30);
@@ -384,15 +415,16 @@ function sheet(ex, presetTwist) {
   custom.addEventListener('change', () => { const x = custom.value.trim(); if (x) { twist = x; done.add(x); custom.value = ''; paintTwists(); paintPrev(); } });
 
   const reps = ex.u === 'sec' ? 'Seconds' : ex.u === 'lengths' ? 'Lengths' : 'Reps';
-  let warm = null;
+  let warm = null, burn = null;
+  const lb = lastBurn(ex.id); const bst = { on: true, r: lb ? lb.r : BURN.reps };
   const steps = ex.k === 'time'
     ? h('div', { class: 'steps' }, stepper('Minutes', v.m, 1, 1, x => v.m = x))
     : h('div', { class: 'steps' },
-      ex.k === 'load' ? stepper('Pounds', v.w, 5, 0, x => { v.w = x; if (warm) warm.repaint(); }) : null,
+      ex.k === 'load' ? stepper('Pounds', v.w, 5, 0, x => { v.w = x; if (warm) warm.repaint(); if (burn) burn.repaint(); }) : null,
       stepper(reps, v.r, ex.u === 'sec' ? 5 : 1, 1, x => v.r = x),
       stepper('Sets', v.s, 1, 1, x => v.s = x));
 
-  if (ex.k === 'load') warm = warmBox(ex, () => v.w);
+  if (ex.k === 'load') { warm = warmBox(ex, () => v.w); burn = burnBox(ex, () => v.w, bst); }
   // Slow breathing gets a pacer; when it stops, the minutes fill in.
   if (ex.id === 'breathe') warm = pacer(() => v.m, m => { v.m = m; const i = steps.querySelector('input'); if (i) i.value = fmtNum(m); });
   paintTwists(); paintFeel(); paintPrev();
@@ -400,7 +432,7 @@ function sheet(ex, presetTwist) {
     h('div', { class: 'sh-h' }, h('h2', { text: ex.n }), h('button', { class: 'close', type: 'button', 'aria-label': 'Close', text: '×', onclick: closeSheet })),
     h('p', { class: 'sh-cue', text: ex.cue || REGIONS[ex.g] }),
     last ? h('p', { class: 'sh-last', text: `Last time (${niceDay(last.d).toLowerCase()}): ${fmtSet(ex, last)}${last.tw && last.tw !== 'Standard' ? ' · ' + last.tw : ''}. Logged on ${daysOf(ex.id)} day${daysOf(ex.id) === 1 ? '' : 's'}.` }) : null,
-    warm, steps,
+    warm, steps, burn,
     h('p', { class: 'lab', text: 'Twist' }), twistBox,
     h('details', { class: 'more' }, h('summary', { text: 'How it felt, notes, your own twist' }),
       h('p', { class: 'lab', text: 'How it felt' }), feelBox,
@@ -409,6 +441,7 @@ function sheet(ex, presetTwist) {
     preview,
     h('button', { class: 'btn go wide', type: 'button', text: 'Log it', onclick: () => {
       const vals = ex.k === 'time' ? { m: v.m } : { w: ex.k === 'load' ? v.w : 0, r: v.r, s: v.s };
+      if (ex.k === 'load' && bst.on && v.w > 0) vals.bo = { w: burnW(ex, v.w), r: bst.r };
       closeSheet(); addLog(ex, vals, twist, feel, note.value.trim());
     } }));
   const wrap = h('div', { class: 'modal', onclick: e => { if (e.target === wrap) closeSheet(); } }, box);

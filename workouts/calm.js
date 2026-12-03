@@ -15,7 +15,7 @@ function calmWeek() {
   let cardio = 0; const lift = new Set(); let breathe = 0;
   for (const e of wk) {
     const ex = exById(e.ex); if (!ex) continue;
-    if (ex.id === 'breathe') breathe++;
+    if (ex.id === 'breathe' || ex.id === 'yoga') breathe++;
     else if (ex.g === 'cardio' && ex.k === 'time') cardio += e.m || 0;
     else if (STRENGTH_G.includes(ex.g)) lift.add(e.d);
   }
@@ -34,8 +34,8 @@ function calmCard() {
   return h('section', { class: 'calm' },
     h('div', { class: 'calm-h' }, h('h2', { text: 'Calm week' }), h('button', { class: 'linkb', type: 'button', text: 'Why these three', onclick: calmWhy })),
     row('Steady cardio', w.cardio, CALM.cardioMin, ' min', 'Moderate: talking takes a little effort', calmCardio),
-    row('Full-body strength', w.lift, CALM.liftDays, ' days', '8 lifts, 8–12 reps, stop 2 short of failure', calmLift),
-    row('Slow breathing', w.breathe, CALM.breathe, '', '5 minutes at 6 breaths a minute', () => sheet(exById('breathe'))),
+    row('Full-body strength', w.lift, CALM.liftDays, ' days', '8 lifts, 8–12 reps, then a light burnout', calmLift),
+    row('Breathing or yoga', w.breathe, CALM.breathe, '', 'Slow breathing at 6 a minute, or a yoga session', calmMind),
     h('p', { class: 'calm-f', text: 'Counts the last 7 days, so there is no Monday reset. Short bouts add up.' }));
 }
 
@@ -44,7 +44,10 @@ function calmCardio() {
   calmPick('Steady cardio', 'Aim for about 30 minutes, three times a week, at a pace where you can talk but not sing. Short bouts between lifts count toward the 90.', list);
 }
 function calmLift() {
-  calmPick('Full-body strength', 'Two days a week. One exercise per area, 8–12 reps, and stop when 2 more would be possible. The warm-up sets still apply.', CALM_LIFT.map(exById).filter(Boolean));
+  calmPick('Full-body strength', 'Two days a week. Warm up at 50% and 70%, do your working sets at 8–12 reps stopping when 2 more would be possible, then finish each lift with a burnout: half the weight, as many reps as you can.', CALM_LIFT.map(exById).filter(Boolean));
+}
+function calmMind() {
+  calmPick('Breathing or yoga', 'Either one counts. Slow breathing fits right after a workout; yoga works any day, even a short flow.', ['breathe', 'yoga'].map(exById));
 }
 function calmPick(title, text, list) {
   closeSheet(); $('#toast').classList.remove('on');
@@ -97,7 +100,9 @@ function calmWhy() {
   const box = h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Why these three' },
     h('div', { class: 'sh-h' }, h('h2', { text: 'Why these three' }), h('button', { class: 'close', type: 'button', 'aria-label': 'Close', text: '×', onclick: closeSheet })),
     h('p', {}, h('b', { text: 'Steady cardio. ' }), 'Moderate aerobic work about 30 minutes, three times a week, is enough to raise vagal heart-rate variability in people who were sedentary (', a('https://pubmed.ncbi.nlm.nih.gov/36360777/', 'meta-analysis'), '). The OCD exercise trials also used treadmill, bike and elliptical sessions at moderate intensity (', a('https://pubmed.ncbi.nlm.nih.gov/42129701/', 'review'), '). Across all exercise, moderate to hard effort helped anxiety more than easy effort (', a('https://pubmed.ncbi.nlm.nih.gov/36796860/', 'umbrella review'), ').'),
-    h('p', {}, h('b', { text: 'Full-body strength. ' }), 'Resistance training reduced anxiety in randomized trials, in healthy people and in people with an illness (', a('https://pubmed.ncbi.nlm.nih.gov/28819746/', 'meta-analysis'), '). Low-to-moderate loads, under about 70% of your max, give the most reliable calming effect (', a('https://pmc.ncbi.nlm.nih.gov/articles/PMC4090891/', 'review'), '), so this plan stops two reps short of failure.'),
+    h('p', {}, h('b', { text: 'Full-body strength. ' }), 'Resistance training reduced anxiety in randomized trials, in healthy people and in people with an illness (', a('https://pubmed.ncbi.nlm.nih.gov/28819746/', 'meta-analysis'), '). Low-to-moderate loads, under about 70% of your max, give the most reliable calming effect (', a('https://pmc.ncbi.nlm.nih.gov/articles/PMC4090891/', 'review'), '), so the working sets stop two reps short of failure.'),
+    h('p', {}, h('b', { text: 'Burnouts. ' }), 'A burnout at half the weight is still a light load, inside the range those reviews favor. Finishing every lift this way is your own addition, from how bench press burnouts eased your chest; the trials did not test burnouts directly.'),
+    h('p', {}, h('b', { text: 'Yoga. ' }), 'In the OCD exercise studies, yoga and tai chi helped about as much as aerobic exercise (', a('https://pubmed.ncbi.nlm.nih.gov/42129701/', 'review'), '), so a yoga session counts the same as a breathing session here.'),
     h('p', {}, h('b', { text: 'Slow breathing. ' }), 'Breathing around 6 times a minute raises vagally mediated heart-rate variability during and right after the session (', a('https://pubmed.ncbi.nlm.nih.gov/35623448/', 'meta-analysis'), '), and breathwork trials show small-to-medium drops in stress and anxiety (', a('https://pmc.ncbi.nlm.nih.gov/articles/PMC9828383/', 'meta-analysis'), '). After a workout is a good time, when the body is ready to switch down.'),
     h('p', { class: 'hint', text: 'For OCD, exercise helps alongside treatment rather than replacing it. Exposure and response prevention (ERP) is the main evidence-based therapy, and the randomized exercise trials so far are small and mixed. If the numbers here ever start to feel like something you have to check or complete, ignore the card. A missed day changes nothing.' }));
   const wrap = h('div', { class: 'modal', onclick: e => { if (e.target === wrap) closeSheet(); } }, box);

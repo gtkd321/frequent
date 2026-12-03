@@ -195,3 +195,8 @@ details.more summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 .pace-w { font-weight: 600; min-height: 1.5em; }
 .pace-c { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 14px; margin-bottom: 8px; }
 @media (prefers-reduced-motion: reduce) { .pace-ring i { transition: none; } .pace-ring.in i { background: color-mix(in srgb, var(--blue) 55%, transparent); } }
+
+.burn { margin-top: 12px; }
+.burn .lab { margin-top: 0; }
+.burn-r { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.steps.one { grid-template-columns: minmax(0, 1fr); max-width: 220px; }
