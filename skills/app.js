@@ -364,6 +364,7 @@ const daysSince=d=>d?Math.floor((new Date(today())-new Date(d))/864e5):Infinity;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function charLast(c){const ci=c.checkins||[];return ci.length?ci[ci.length-1]:null}
 function staleChar(){return S.chars.filter(c=>!c.archived).sort((a,b)=>{const la=charLast(a),lb=charLast(b);return (la?la.date:'').localeCompare(lb?lb.date:'')})[0]}
+function charQuote(c){const q=c.quotes||[];return q.find(x=>x.star)||q[q.length-1]||null}
 function wordsOf(t){return (String(t||'').match(/\S+/g)||[]).length}
 
 function viewWrite(){
@@ -383,7 +384,7 @@ function viewWrite(){
    <button class="mini" data-wopen="stuck"><span class="eyebrow">Unstick</span><h4>I’m stuck</h4><p>Name the block, read what it is, try a 10-minute drill.</p></button>
   </div>
   <h2 class="sub-title">Characters</h2>
-  ${S.chars.length?`<div class="grid2">${S.chars.map(c=>{const l=charLast(c);return `<button class="card char-card" data-char="${c.id}"><span class="eyebrow">${esc(c.role||'Character')}${c.story?' · '+esc(c.story):''}</span><h3>${esc(c.name)}</h3><p class="small muted">${l?`${esc(l.mood)} · ${l.date===today()?'checked in today':daysSince(l.date)+' days ago'}`:'Not checked in yet'}</p>${c.want?`<p class="small">Wants: ${esc(c.want)}</p>`:''}</button>`}).join('')}</div>`:'<p class="empty">No characters yet.</p>'}
+  ${S.chars.length?`<div class="grid2">${S.chars.map(c=>{const l=charLast(c);return `<button class="card char-card" data-char="${c.id}"><span class="eyebrow">${esc(c.role||'Character')}${c.story?' · '+esc(c.story):''}</span><h3>${esc(c.name)}</h3><p class="small muted">${l?`${esc(l.mood)} · ${l.date===today()?'checked in today':daysSince(l.date)+' days ago'}`:'Not checked in yet'}</p>${(()=>{const q=charQuote(c);return q?`<p class="char-quote">“${esc(q.text.length>140?q.text.slice(0,140)+'…':q.text)}”</p>${(c.quotes||[]).length>1?`<p class="xs muted">${c.quotes.length} quotes</p>`:''}`:''})()}${c.want?`<p class="small">Wants: ${esc(c.want)}</p>`:''}</button>`}).join('')}</div>`:'<p class="empty">No characters yet.</p>'}
   <div class="row" style="margin-top:var(--space-3)"><button class="btn ghost small" data-newchar>+ Add a character</button>${S.chars.length?'<button class="btn ghost small" id="charPrompt">Copy prompt: let AI interview my characters</button>':''}</div>
   <h2 class="sub-title">Writing blocks</h2>
   ${hits.length?`<p class="small muted" style="margin-bottom:var(--space-3)">Your most common: ${hits.slice(0,3).map(([k,v])=>`${esc(blockName(k))} (${v})`).join(', ')}</p>`:''}
@@ -416,20 +417,34 @@ function editChar(id,seed){
     save();closeSheet()});
 }
 function openChar(id){
-  const c=S.chars.find(x=>x.id===id);const ci=(c.checkins||[]).slice().reverse();
+  const c=S.chars.find(x=>x.id===id);const ci=(c.checkins||[]).slice().reverse();const qs=(c.quotes||[]).slice().reverse();
   const row=(k,v)=>v?`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`:'';
   openSheet(c.name,`<div class="row"><button class="btn" data-checkin="${c.id}">Check in</button><button class="btn ghost small" id="cEdit">Edit</button></div>
   <dl class="char-dl">${row('Story',c.story)}${row('Role',c.role)}${row('Wants',c.want)}${row('Needs',c.need)}${row('Loves',c.loves)}${row('Wound or secret',c.wound)}${row('Sparked by',c.spark)}</dl>
-  <h3 class="sub-title" style="margin-top:0">Check-ins</h3>
+  <h3 class="sub-title" style="margin-top:0">In their words</h3>
+  <p class="small muted">Lines ${esc(c.name)} has said. Each one is a clue to who they are.</p>
+  <div id="qForm" class="stack" hidden><label class="f">What did ${esc(c.name)} say?<textarea id="qText" maxlength="600" style="min-height:80px"></textarea></label><div class="row"><button class="mic" id="qMic" type="button" aria-label="Dictate" aria-pressed="false">${MIC}</button><span class="xs muted mic-note"></span></div>
+  <label class="f">To whom, or when? (optional)<input type="text" id="qCtx" maxlength="120" placeholder="to her brother, at the funeral"></label><div class="row"><button class="btn" id="qSave" type="button">Save quote (+1 φόρα)</button><button class="btn ghost small" id="qCancel" type="button">Cancel</button></div></div>
+  <div class="row" id="qAddRow"><button class="btn ghost small" id="qAdd" type="button">+ Add a quote</button></div>
+  ${qs.length?qs.map(x=>`<div class="insight quote${x.star?' starred':''}"><p class="char-quote">“${esc(x.text)}”</p><div class="row q-meta"><span class="xs muted">${fmtDate(x.date)}${x.ctx?' · '+esc(x.ctx):''}</span><button class="btn ghost small" data-qstar="${x.id}" aria-pressed="${!!x.star}" title="Show this one on the card">${x.star?'★ On card':'☆ Show on card'}</button><button class="btn ghost small" data-qdel="${x.id}">Remove</button></div></div>`).join(''):''}
+  <h3 class="sub-title">Check-ins</h3>
   ${ci.length?ci.map(x=>`<div class="insight"><span class="xs muted">${fmtDate(x.date)} · ${esc(x.mood)}</span><p class="small"><b>${esc(x.q)}</b></p><p class="small">${esc(x.a)}</p>${x.q2?`<p class="small"><b>${esc(x.q2)}</b></p><p class="small">${esc(x.a2)}</p>`:''}</div>`).join(''):'<p class="empty">No check-ins yet.</p>'}`);
   $('#cEdit').addEventListener('click',()=>editChar(c.id));
+  let qStop=null;
+  $('#qAdd').addEventListener('click',()=>{$('#qForm').hidden=false;$('#qAddRow').hidden=true;qStop=speechInto($('#qMic'),$('#qText'));sheetCleanup=qStop;$('#qText').focus()});
+  $('#qCancel').addEventListener('click',()=>{if(qStop)qStop();sheetCleanup=null;openChar(c.id)});
+  $('#qSave').addEventListener('click',()=>{const t=$('#qText').value.trim().replace(/^["“”']+|["“”']+$/g,'').trim();if(!t){toast('Type or dictate the line first.');return}
+    c.quotes=c.quotes||[];c.quotes.push({id:uid(),date:today(),text:t,ctx:$('#qCtx').value.trim()});
+    addEntry({title:'Quote from '+c.name,skill:'fic_char',mode:'practice',points:1});save();if(qStop)qStop();sheetCleanup=null;toast('+1 φόρα');openChar(c.id)});
+  $('#sheetBody').querySelectorAll('[data-qstar]').forEach(b=>b.addEventListener('click',()=>{const q=c.quotes.find(x=>x.id===b.dataset.qstar);const on=!q.star;c.quotes.forEach(x=>delete x.star);if(on)q.star=true;save();openChar(c.id)}));
+  $('#sheetBody').querySelectorAll('[data-qdel]').forEach(b=>b.addEventListener('click',()=>{const k=c.quotes.findIndex(x=>x.id===b.dataset.qdel);const [gone]=c.quotes.splice(k,1);save();openChar(c.id);toast('Quote removed')}));
   $('#sheetBody').querySelector('[data-checkin]').addEventListener('click',()=>checkIn(c.id));
 }
 function checkIn(id){
   const c=S.chars.find(x=>x.id===id);const n=(c.checkins||[]).length;
   const qs=CHAR_Q.map(q=>q.replace(/\{n\}/g,c.name));
   const q1=qs[0],q2=qs[1+((n*3+dayOfYear())%(qs.length-1))];
-  openSheet('Check in with '+c.name,`<p class="small muted">Answer in ${esc(c.name)}’s voice if you can. Short is fine.</p>
+  openSheet('Check in with '+c.name,`<p class="small muted">Answer in ${esc(c.name)}’s voice if you can. Short is fine.</p>${(()=>{const q=c.quotes||[];if(!q.length)return '';const x=q.find(y=>y.star)||q[(n+dayOfYear())%q.length];return `<p class="char-quote small">Their voice: “${esc(x.text)}”</p>`})()}
   <label class="f">${esc(q1)}<textarea id="ca1" style="min-height:90px"></textarea></label><div class="row"><button class="mic" id="cm1" type="button" aria-label="Dictate" aria-pressed="false">${MIC}</button><span class="xs muted mic-note"></span></div>
   <label class="f">${esc(q2)}<textarea id="ca2" style="min-height:90px"></textarea></label><div class="row"><button class="mic" id="cm2" type="button" aria-label="Dictate" aria-pressed="false">${MIC}</button><span class="xs muted mic-note"></span></div>
   <div><p class="small" style="margin-bottom:var(--space-2)">How are they, overall?</p><div class="seg" id="cmood">${MOODS.map(m=>`<button type="button" data-mood="${m}">${m}</button>`).join('')}</div></div>
@@ -441,7 +456,7 @@ function checkIn(id){
     const deep=wordsOf(a+' '+a2)>=60;addEntry({title:'Checked in with '+c.name,skill:'fic_char',mode:'practice',points:deep?3:2});toast(`+${deep?3:2} φόρα`);s1();s2();sheetCleanup=null;closeSheet()});
 }
 function charPrompt(){
-  return `I'm returning to fiction writing and want to know my characters better. Interview them one at a time, as a curious, warm journalist. Ask one question at a time and wait for me to answer in the character's voice. Don't write the story for me or suggest plot. After every few answers, tell me one thing the character revealed that I may not have noticed.\n\n`+S.chars.map(c=>{const l=charLast(c);return `${c.name}${c.role?' ('+c.role+')':''}${c.story?', from '+c.story:''}. Wants: ${c.want||'?'}. Needs: ${c.need||'?'}. Loves: ${c.loves||'?'}. Wound or secret: ${c.wound||'?'}.${l?` Last check-in (${l.mood}): "${l.a}"`:''}`}).join('\n');
+  return `I'm returning to fiction writing and want to know my characters better. Interview them one at a time, as a curious, warm journalist. Ask one question at a time and wait for me to answer in the character's voice. Don't write the story for me or suggest plot. After every few answers, tell me one thing the character revealed that I may not have noticed. Use the lines they've said to keep their voice consistent, and point out what those lines suggest about them.\n\n`+S.chars.map(c=>{const l=charLast(c);return `${c.name}${c.role?' ('+c.role+')':''}${c.story?', from '+c.story:''}. Wants: ${c.want||'?'}. Needs: ${c.need||'?'}. Loves: ${c.loves||'?'}. Wound or secret: ${c.wound||'?'}.${(c.quotes||[]).length?` Things they've said: ${c.quotes.map(q=>`"${q.text}"${q.ctx?' ('+q.ctx+')':''}`).join('; ')}.`:''}${l?` Last check-in (${l.mood}): "${l.a}"`:''}`}).join('\n');
 }
 
 /* people notebook */
