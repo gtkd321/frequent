@@ -1,7 +1,7 @@
 // Frequent Notes: works offline after the first visit. Network first for the page, cache first for
 // versioned files. Only this app's cache is touched.
-const CACHE = 'frequent-notes-3';
-const FILES = ['./', 'index.html', 'style.css?v=3', 'seeds.js?v=3', 'app.js?v=3', 'icon.svg', 'icon-180.png', 'icon-192.png', 'manifest.webmanifest'];
+const CACHE = 'frequent-notes-4';
+const FILES = ['./', 'index.html', 'style.css?v=4', 'seeds.js?v=4', 'app.js?v=4', 'icon.svg', 'icon-180.png', 'icon-192.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).catch(() => {})); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('frequent-notes-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

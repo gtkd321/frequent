@@ -392,5 +392,188 @@ How many reps did I do this week?
 
 ## People
 - [[Arthur C. Brooks]]
-- [[Alex Hormozi]]` }
+- [[Alex Hormozi]]` },
+
+{ title: 'Brain dump, Dec 10', body: `Gym, campus and car ideas, organized. #braindump
+
+## Notes from it
+- [[Claude in Notes]]: brain dump here, Claude turns it into notes
+- [[Overthinking]]: the first quotation spectrum
+- [[Clear mind]]: why ideas come at the gym and on drives
+- [[Rhythms of intervention]]: antitrips, drug holidays, fasting and feasting
+- [[Fasting and feasting]]: the Orthodox rhythm as research
+
+## The thread
+Each one is about rhythm: examine or release, focus or wander, steady or pulsed, fast or feast.
+
+Which spectrum card should I build next?` },
+
+{ title: 'Claude in Notes', body: `Talk or type freely. Claude turns the dump into notes. #braindump #feature
+
+## How it works
+- Tap Organize under the capture box
+- The raw dump goes into today's note first, so nothing is lost
+- Claude's notes land in the Inbox, marked Claude
+- Each one: Today's note, New note or Clear
+
+## Rules Claude follows
+- Keeps my wording, cleans out "um" and fixes transcription slips
+- Anything it adds goes under "Added by Claude"
+- Never invents quotations. Suggested ones say "check source"
+- Health and medication ideas become questions, never instructions
+- Links to notes I already have
+
+## The key
+- Menu › Claude key. Paste a key from https://console.anthropic.com/settings/keys
+- It stays in this browser only. Not in backups, not on the site
+- Set a monthly spend limit in the Claude Console
+
+[ ] Add my Claude key
+[ ] Try Organize on a voice dump from the car` },
+
+{ title: 'Overthinking', body: `A quotation spectrum. Left: examine everything. Right: let the thought pass. #spectrum #maxims
+
+## 1 · Examine everything
+> "The unexamined life is not worth living for a human being." — Socrates, Plato's Apology 38a
+ὁ δὲ ἀνεξέταστος βίος οὐ βιωτὸς ἀνθρώπῳ. Said at his trial, when keeping quiet might have saved him.
+
+## 2 · Reflect, but live forward
+> "Life must be understood backwards. But then one forgets the other principle: that it must be lived forwards." — Kierkegaard, Journals, 1843
+
+## 3 · Thought that blocks action
+> "And thus the native hue of resolution / Is sicklied o'er with the pale cast of thought." — Shakespeare, Hamlet 3.1
+
+## 4 · Think by moving
+> "Only those thoughts that come by walking have any value." — Nietzsche, Twilight of the Idols, Maxims and Arrows 34
+
+## 5 · Trust over worry
+> "Pray, hope, and don't worry. Worry is useless." — St. Pio of Pietrelcina
+A saying. Not yet traced to a specific letter.
+
+## 6 · Peace without answers
+> "Let nothing disturb you; let nothing frighten you. All things pass away; God does not change." — St. Teresa of Ávila
+
+## 7 · Let the thought pass
+> "Thoughts are like airplanes flying in the air. If you ignore them, there is no problem. If you pay attention to them, you create an airport inside your head and permit them to land!" — St. Paisios the Athonite
+Widely quoted. Not yet traced to a primary text.
+
+## Why the ends meet
+Socrates says examine your life. Paisios says choose which thoughts get that attention. Examine the life, not every passing thought.
+
+Which thoughts deserve examination, and which are just airplanes?
+
+## Sources
+- Socrates: https://en.wikipedia.org/wiki/The_unexamined_life_is_not_worth_living
+- Kierkegaard: https://quotogeny.com/q/life-must-be-understood-backwards/
+- Hamlet: https://www.folger.edu/explore/shakespeares-works/hamlet/read/3/1/
+- Nietzsche: https://americanliterature.com/author/friedrich-nietzsche/book/twilight-of-the-idols-and-the-antichrist/twilight-maxims-and-missiles
+- Padre Pio: https://saintsencyclopedia.com/saints/padre-pio/
+- Teresa: https://catholic-repository.org/prayers/nada-te-turbe/
+- Paisios: https://www.goarch.org/-/be-the-bee-156-3-ways-christians-can-deal-with-temptation` },
+
+{ title: 'Clear mind', body: `My best ideas come at the gym and on drives. Load the problem, then do something simple and physical. #idea #creativity
+
+## People who did this
+- Kary Mullis: PCR came on a night drive in 1983. "My hands occupied, my mind free."
+- Henri Poincaré: the key idea came as he stepped onto a bus
+- Charles Darwin: daily laps of the Sandwalk, kicking a flint aside each lap
+- Nietzsche: thoughts that come by walking
+- Dr. NakaMats: thinks underwater holding his breath. Don't copy this. Breath-holding can cause blackout and drowning
+- Edison and Dalí: dozing off holding an object that wakes them as it falls
+
+## What research says
+- An easy task that lets the mind wander beats rest or hard work for creative problems (Baird 2012)
+- About a fifth of scientists' and writers' key ideas came while doing something else (Gable 2019)
+- Walking boosts idea generation, not single-answer problems (Oppezzo 2014)
+- The edge of sleep tripled insight, 83% vs 30% (Lacaux 2021)
+
+## For me
+- Prepare first. A clear mind works on what's loaded
+- Easy cardio, rest between sets, a familiar drive
+- In the car, voice only. Dump it into [[Claude in Notes]]
+- Check ideas later at a desk
+
+[ ] Log each insight with where it came: gym, drive, shower, bed
+Do my best gym ideas come during sets or between them?
+
+## Sources
+- Mullis: https://www.nobelprize.org/prizes/chemistry/1993/mullis/lecture/
+- Poincaré: https://www.themarginalian.org/2013/08/15/henri-poincare-on-how-creativity-works/
+- Baird: https://pubmed.ncbi.nlm.nih.gov/22941876/
+- Gable: https://journals.sagepub.com/doi/10.1177/0956797618820626
+- Oppezzo: https://pubmed.ncbi.nlm.nih.gov/24749966/
+- Lacaux: https://www.science.org/doi/10.1126/sciadv.abj5866
+- Blackout safety: https://www.ncbi.nlm.nih.gov/books/NBK554620/` },
+
+{ title: 'Rhythms of intervention', body: `Steady, or pulsed with breaks? A research question, not a self-experiment. Medication changes go through the prescriber. #research #spectrum
+
+## Must stay steady
+- HIV treatment: breaks raised serious illness or death 2.6 times. The SMART trial stopped early
+- Lithium: relapse can follow even a few days off. Taper over 4+ weeks if stopping. Toxic levels (≥1.5) sit close to the treatment range (0.8–1.2)
+
+## Breaks possible, weak evidence
+- ADHD stimulants: weekend breaks. Only one very low-quality study
+- SSRIs: weekend breaks helped sexual side effects with sertraline and paroxetine, not fluoxetine. Called high-risk
+
+## Breaks are standard
+- Osteoporosis drugs (bisphosphonates): a 3–5 year holiday after 5 years
+
+## What decides it
+- Does the condition rebound?
+- How long does the drug stay in the body?
+- Is the break planned with a doctor?
+
+## The antitrip idea
+- Lithium sits at the steady end, so on-off weekends work against it
+- "Microdose lithium" means trace amounts in water. Ecological studies link it to lower suicide; Danish and Swiss studies found nothing
+- Alzheimer's: low-dose lithium helped mice (Nature 2025). Not shown in people
+- Psychedelic microdosing matched placebo (eLife 2021)
+- Keep the antitrip as a restorative weekend with no drug: sleep, movement, quiet, [[Fasting and feasting]]
+
+What do I mean by restabilize: sleep, mood, rumination?
+Which questions here are for a doctor?
+
+## Sources
+- SMART: https://discovery.ucl.ac.uk/id/eprint/6514/1/6514.pdf
+- Lithium relapse: https://jamanetwork.com/journals/jamapsychiatry/fullarticle/495586
+- Lithium tapering: https://pmc.ncbi.nlm.nih.gov/articles/PMC7968017/
+- Lithium label: https://dailymed.nlm.nih.gov/dailymed/fda/fdaDrugXsl.cfm?setid=01c4facd-ed79-4078-ba33-2044de372d0f&type=display
+- ADHD breaks: https://www.ncbi.nlm.nih.gov/books/NBK578102/
+- SSRI holiday: https://pubmed.ncbi.nlm.nih.gov/7573593/
+- Bisphosphonates: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8744486/
+- Trace lithium: https://pubmed.ncbi.nlm.nih.gov/32716281/
+- Danish cohort: https://pmc.ncbi.nlm.nih.gov/articles/PMC5486313/
+- Alzheimer's: https://www.nature.com/articles/s41586-025-09335-x
+- Microdosing: https://elifesciences.org/articles/62878` },
+
+{ title: 'Fasting and feasting', body: `Restraint and celebration in rhythm. Part of [[Rhythms of intervention]]. #research #maxims
+
+> "Sometimes the call is made to fasting, and sometimes to a feast." — St. Athanasius
+
+## The Orthodox rhythm
+- Four fasts: Great Lent, Apostles', Dormition (Aug 1–14), Nativity (Nov 15–Dec 24)
+- Wednesdays and Fridays year-round
+- Each fast holds a Great Feast, "so that fasting may be tempered with joy"
+- Bright Week after Pascha: no fasting
+
+## What research shows
+- Crete: people keeping the fasts had 12.5% lower cholesterol and 15.9% lower LDL
+- Holy Week fasting improved weight, body fat and LDL in overweight adults
+- Intermittent fasting works about as well as daily calorie cutting. Alternate-day fasting edged ahead by about 1.3 kg
+
+## Cautions
+- Fasting can raise lithium levels. Stay hydrated, keep salt steady, tell the prescriber
+- After 5–10 days of little food, refeeding needs care
+- Break a long fast slowly
+
+Could a fast-then-feast weekend be my antitrip?
+
+## Sources
+- Athanasius: https://conversatio.org/the-rhythms-of-fasting-and-feasting-part-1/
+- Calendar: https://en.wikipedia.org/wiki/Liturgical_year
+- Crete study: https://pmc.ncbi.nlm.nih.gov/articles/PMC156653/
+- Holy Week: https://pmc.ncbi.nlm.nih.gov/articles/PMC9777691/
+- Fasting review: https://www.bmj.com/content/389/bmj-2024-082007
+- Lithium and fasting: https://link.springer.com/article/10.1186/s40345-025-00378-7
+- Refeeding: https://www.ncbi.nlm.nih.gov/books/NBK564513/` }
 ];

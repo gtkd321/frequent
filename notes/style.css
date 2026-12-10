@@ -170,6 +170,7 @@ h2 .n { color: var(--muted); font-weight: 400; }
 .src { font-size: 11.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; padding: 1px 8px; border-radius: 999px; background: var(--soft); color: var(--muted); }
 .src.s-mindchuk { background: color-mix(in srgb, var(--blue) 14%, var(--paper)); color: var(--blue); }
 .src.s-paper { background: color-mix(in srgb, var(--yellow) 20%, var(--paper)); color: color-mix(in srgb, var(--yellow) 65%, var(--ink)); }
+.src.s-claude { background: color-mix(in srgb, #c15f3c 14%, var(--paper)); color: #a24e30; }
 .qpill { margin-left: auto; color: var(--green); font-weight: 600; font-size: 12.5px; }
 .ib .md { cursor: text; margin: 6px 0 10px; overflow-wrap: anywhere; }
 .ib .inp { margin: 8px 0 10px; resize: vertical; }

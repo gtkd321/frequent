@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="Notes">
 <link rel="preconnect" href="https://api.fontshare.com">
 <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <header class="top">
@@ -25,6 +25,7 @@
 <div class="menu" id="menu" hidden>
   <button data-act="symbols">Handwriting symbols</button>
   <button data-act="template">Download a reMarkable page</button>
+  <button data-act="claude">Claude key</button>
   <button data-act="obsidian">Export for Obsidian</button>
   <button data-act="backup">Save a backup file</button>
   <label class="file-b">Restore from a backup<input type="file" id="restore" accept="application/json,.json"></label>
@@ -36,7 +37,7 @@
   <button data-tab="review">Review <span id="dueN" class="cnt" hidden></span></button>
 </nav>
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastT"></span><button id="toastU" hidden>Undo</button></div>
-<script src="seeds.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="seeds.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

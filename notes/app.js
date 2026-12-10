@@ -26,7 +26,7 @@ const low = s => String(s).trim().toLowerCase();
 
 // ---------- Rules ----------
 const STEPS = [1, 3, 7, 14, 30, 60, 120]; // days until a review line comes back
-const SRC = { typed: 'Typed', mindchuk: 'MindChuk', paper: 'Paper', file: 'File' };
+const SRC = { typed: 'Typed', mindchuk: 'MindChuk', paper: 'Paper', file: 'File', claude: 'Claude' };
 
 // Handwriting recognition makes the same few mistakes. Fix them before reading the symbols.
 const tidy = t => String(t || '').replace(/\r\n?/g, '\n').split('\n').map(l => l
@@ -128,7 +128,7 @@ $('#mo').onclick = () => { go('today'); setTimeout(() => $('#inbox')?.scrollInto
 $('#menuB').onclick = e => { e.stopPropagation(); $('#menu').hidden = !$('#menu').hidden; };
 document.addEventListener('click', e => { if (!$('#menu').hidden && !e.target.closest('#menu')) $('#menu').hidden = true; });
 $('#menu').addEventListener('click', e => { const a = e.target.closest('button')?.dataset.act; if (!a) return; $('#menu').hidden = true;
-  ({ symbols: symbolsSheet, template: downloadTemplate, obsidian: exportObsidian, backup: saveBackup })[a]?.(); });
+  ({ symbols: symbolsSheet, template: downloadTemplate, obsidian: exportObsidian, backup: saveBackup, claude: claudeSheet })[a]?.(); });
 
 function render() {
   paintTop();
@@ -146,11 +146,13 @@ function today(m) {
   const mx = maximToday(t);
   if (mx) m.append(h('button', { class: 'maxim', onclick: () => go('notes', mx.n.id) }, h('span', { class: 'mx-l' }, 'Maxim for today'), h('span', { class: 'mx-t' }, mx.t), h('span', { class: 'mx-s' }, mx.n.title + ' →')));
   // Capture
-  const ta = h('textarea', { class: 'cap', rows: 2, placeholder: 'An idea, a link, a [[Note]]… end with ? to review it', 'aria-label': 'Capture an idea' });
-  const add = () => { if (!ta.value.trim()) return ta.focus(); capture(ta.value); ta.value = ''; save(); render(); toast('In your inbox'); $('.cap')?.focus(); };
+  const ta = h('textarea', { class: 'cap', rows: 2, placeholder: 'An idea, a link, a [[Note]]… or a long brain dump for Organize', 'aria-label': 'Capture an idea' });
+  ta.value = capDraft; ta.addEventListener('input', () => { capDraft = ta.value; });
+  const add = () => { if (!ta.value.trim()) return ta.focus(); capture(ta.value); ta.value = capDraft = ''; save(); render(); toast('In your inbox'); $('.cap')?.focus(); };
   ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); add(); } });
   m.append(h('div', { class: 'capbox' }, ta, h('div', { class: 'row' },
     h('button', { class: 'btn go', onclick: add }, 'Add'),
+    h('button', { class: 'btn', onclick: () => organize(ta) }, 'Organize'),
     h('button', { class: 'btn', onclick: bringIn }, 'Bring in'),
     h('span', { class: 'hint grow' }), h('button', { class: 'btn ghost', onclick: symbolsSheet, 'aria-label': 'Handwriting symbols' }, '# - [ ] ?'))));
 
@@ -477,6 +479,75 @@ function zip(files) {
   [[0, 0x06054b50, 4], [4, 0, 2], [6, 0, 2], [8, files.length, 2], [10, files.length, 2], [12, size, 4], [16, off, 4], [20, 0, 2]]
     .forEach(([o, v, s]) => s === 4 ? end.setUint32(o, v, true) : end.setUint16(o, v, true));
   return new Blob([...parts, ...central, end], { type: 'application/zip' });
+}
+
+// ---------- Claude ----------
+// Organize sends a brain dump to Claude with your own API key. The key lives only in this browser
+// (localStorage "fnt-claude"), never in backups, exports or the site. The raw dump is saved to today's
+// note first; Claude's notes arrive in the Inbox for you to keep or clear.
+const CK = 'fnt-claude', MODEL = 'claude-sonnet-5-5';
+const claudeKey = () => { try { return localStorage.getItem(CK) || ''; } catch (e) { return ''; } };
+const PROMPT = `You turn a raw brain dump (often voice-transcribed) into notes for Frequent Notes.
+Return ONLY a JSON array, no other text: [{"title": "...", "body": "..."}]
+Rules:
+- One note per distinct idea. Short titles (1-4 words). If an existing note title fits, reuse it exactly so the text joins that note.
+- Keep the user's ideas and wording. Remove filler (um, uh) and fix obvious transcription slips (e.g. "clod" means Claude).
+- Body uses only these symbols: "## " headings, "- " bullets, "[ ] " tasks, [[Title]] links, #tags, "> " for quotations, and a line ending in "?" for a question worth revisiting.
+- Link related notes with [[Title]], preferring existing titles.
+- Anything you add beyond what the user said goes under a final "## Added by Claude" heading.
+- Never invent quotations or sources. A quotation you suggest ends with "(check source)".
+- Health, medication or dosing ideas become questions or research notes. Never give dosing instructions.
+- Turn things the user means to do into "[ ] " tasks.
+- Plain, short sentences. No preamble.`;
+async function askClaude(text) {
+  const titles = S.notes.filter(n => !/^\d{4}-\d{2}-\d{2}$/.test(n.title)).map(n => n.title).slice(0, 300);
+  const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
+    headers: { 'x-api-key': claudeKey(), 'anthropic-version': '2023-06-01', 'content-type': 'application/json', 'anthropic-dangerous-direct-browser-access': 'true' },
+    body: JSON.stringify({ model: MODEL, max_tokens: 8000, system: PROMPT,
+      messages: [{ role: 'user', content: `Existing note titles: ${JSON.stringify(titles)}\n\nToday: ${ymd()}\n\nBrain dump:\n${text}` }] }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const m = j?.error?.message || ''; throw new Error(r.status === 401 ? 'Claude did not accept the key. Check it in Menu › Claude key.' : r.status === 429 ? 'Claude is busy or the spend limit was reached. Try again soon.' : (m || 'Claude could not be reached.')); }
+  const out = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+  const a = out.indexOf('['), b = out.lastIndexOf(']');
+  let notes; try { notes = JSON.parse(out.slice(a, b + 1)); } catch (e) { throw new Error('Claude sent back something unreadable. Try again.'); }
+  return (Array.isArray(notes) ? notes : []).filter(n => n && n.title && n.body).map(n => ({ title: String(n.title).trim().slice(0, 80), body: tidy(n.body) }));
+}
+let busy = false, capDraft = '';
+async function organize(ta) {
+  const text = ta.value.trim();
+  if (!text) { toast('Type or dictate a brain dump first'); return ta.focus(); }
+  if (!claudeKey()) return claudeSheet(() => organize($('.cap')));
+  if (busy) return; busy = true;
+  const btns = [...document.querySelectorAll('.capbox button')]; btns.forEach(b => b.disabled = true);
+  const lbl = btns.find(b => b.textContent === 'Organize'); if (lbl) lbl.textContent = 'Organizing…';
+  try {
+    const notes = await askClaude(text);
+    appendDaily('Brain dump\n' + tidy(text), 'typed');
+    for (const n of notes.reverse()) capture(`# ${n.title}\n${n.body}`, 'claude');
+    ta.value = capDraft = ''; save(); render();
+    toast(notes.length ? `${notes.length} note${notes.length > 1 ? 's' : ''} from Claude in your inbox` : 'Saved to today’s note. Claude found nothing to split out.');
+  } catch (e) { toast(e.message); }
+  finally { busy = false; btns.forEach(b => b.disabled = false); if (lbl && lbl.isConnected) lbl.textContent = 'Organize'; }
+}
+function claudeSheet(then) {
+  const has = !!claudeKey();
+  const inp = h('input', { class: 'inp', type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: has ? 'Key saved. Paste a new one to replace it' : 'sk-ant-…', 'aria-label': 'Claude API key' });
+  const st = h('p', { class: 'hint tight' }, has ? 'A key is saved on this device.' : 'No key yet.');
+  const saveK = async () => {
+    const k = inp.value.trim(); if (!k) return inp.focus();
+    if (!/^sk-ant-/.test(k)) { st.textContent = 'That doesn’t look like a Claude key. It starts with sk-ant-.'; return; }
+    const old = claudeKey(); localStorage.setItem(CK, k); st.textContent = 'Checking the key…';
+    try { const r = await fetch('https://api.anthropic.com/v1/models?limit=1', { headers: { 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } });
+      if (r.status === 401 || r.status === 403) { old ? localStorage.setItem(CK, old) : localStorage.removeItem(CK); st.textContent = 'Claude did not accept that key.'; return; }
+      w.close(); toast('Claude key saved. Organize is ready.'); if (typeof then === 'function') then();
+    } catch (e) { w.close(); toast('Key saved. Could not check it right now.'); if (typeof then === 'function') then(); }
+  };
+  const w = sheet('Claude key', h('div', {}, inp, st,
+    h('div', { class: 'row' }, h('button', { class: 'btn go', onclick: saveK }, 'Save key'), h('span', { class: 'grow' }),
+      has ? h('button', { class: 'btn ghost', onclick: () => { localStorage.removeItem(CK); w.close(); toast('Claude key removed'); } }, 'Remove') : null),
+    h('p', { class: 'hint' }, 'Get a key at ', h('a', { href: 'https://console.anthropic.com/settings/keys', target: '_blank', rel: 'noopener' }, 'console.anthropic.com'), '. It stays in this browser only: not in backups, exports or the site. Set a monthly spend limit in the Console.')),
+    'Organize sends your brain dump to Claude and brings back notes.');
+  setTimeout(() => inp.focus(), 30);
 }
 
 plantSeeds();
