@@ -1,6 +1,6 @@
 // Greekquent web app: works offline after the first visit. Network first (with a short wait) for the page and version.json, cache first for
 // everything else (file names carry the version, so a new release is fetched fresh). Only this app's cache is used.
-const CACHE = 'greekquent-kids-2026-12-12b-ffa6d349';
+const CACHE = 'greekquent-kids-2026-12-12d-776373c4';
 // Other editions live in folders under this one and run their own worker. Leave their requests alone.
 const SKIP = [];
 const BASE = new URL('./', self.location).pathname;
