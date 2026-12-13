@@ -8,7 +8,7 @@ const HIDE_RIBBON = ['graph:Open graph view', 'command-palette:Open command pale
 // Feedback goes to the teacher by text message. Change the number here if it ever changes.
 const FEEDBACK_SMS = '+18033990665';
 // © 2026 Daniel Houlis. All rights reserved. Greekquent™ and Frequent™ are trademarks of Daniel Houlis.
-const VAULT_RELEASE = '2026-12-12d';
+const VAULT_RELEASE = '2026-12-12f';
 // Weekly updates come from the teacher's GitHub repository (public, read-only for students).
 const UPDATE_BASE = 'https://raw.githubusercontent.com/gtkd321/greekquent-vault/main/';
 const MY_WORK = 'My Work/';
@@ -1831,6 +1831,11 @@ module.exports = class GreekquentStudentLayout extends Plugin {
     this.registerDomEvent(window, 'message', e => {
       const d = e.data; if (d && d.gq === 'said' && typeof d.w === 'string' && d.w) { this.moAdd('said', 'said:' + d.w.slice(0, 80)); return; }
       if (d && d.gq === 'novoice') { this.voiceHelp(true); return; }
+      // A word touched in the cartoon: answer with its meaning (the story's own gloss first, then the 1,500).
+      if (d && d.gq === 'gloss' && typeof d.w === 'string' && d.w.length < 40) { const src = e.source, w = d.w; this.loadVerbs().then(() => this.wordIndex()).then(words => {
+        let en = ''; try { if (this.storyBeats) en = this.storyGloss(this.storyBeats)(w) || ''; } catch (x) {}
+        if (!en) { const k = fold(w), vm = this.verbMap && this.verbMap[w.toLowerCase()], k2 = vm ? fold(vm) : k; const hit = words.find(x => x.k === k || x.k === k2) || words.find(x => x.fk.includes(k) || x.fk.includes(k2)); if (hit) en = hit.english; }
+        try { src.postMessage({ gq: 'glossed', w, en }, '*'); } catch (x) {} }).catch(() => {}); return; }
       // Today's scene has played in Story Lines: the day goes on to the words, back on Today.
       if (d && d.gq === 'scene' && Number.isInteger(d.d) && !d.week) {
         try { window.localStorage.setItem('gq-convo-' + this.app.vault.getName() + '-' + d.d + '-sw', '1'); } catch (er) {}
@@ -2423,6 +2428,7 @@ module.exports = class GreekquentStudentLayout extends Plugin {
       ['Buzzer game', 'buzz class game play', ap('buzzer')],
       ['Cousins game', 'cognates lookalike game play', ap('cousins')],
       ['Cousin spelling', 'cognates spelling rules letters ph ch th ps english cousins swaps', () => this.cousinSpelling()],
+      ['\u039a\u03c1\u03b5\u03bc\u03ac\u03bb\u03b1 (Hangman)', 'hangman kremala class game guess the word letters immersion', () => this.hangman()],
       ['Watch the cartoon', 'story video scene animation movie', ap('story'), 1],
       ['Play today\u2019s scene', 'text adventure type story game', async () => { const tb = this.todayBeat, n = tb && tb.n <= SCENE_DAYS ? tb.n : await this.storyDayNow(); this.openApp('story', '#play&d=' + n); }],
       ['Story Lines', 'storylines read story', ap('storylines')],
@@ -2957,6 +2963,7 @@ module.exports = class GreekquentStudentLayout extends Plugin {
       const b = (t, fn) => { const x = top.createEl('button', { text: t }); x.onclick = fn; };
       b('Alphabet', () => this.alphabetPop());
       if (!this.isKids) b('Cousin spelling', () => this.cousinSpelling());
+      if (!this.isKids) b('\u039a\u03c1\u03b5\u03bc\u03ac\u03bb\u03b1', () => this.hangman());
       if (has(EXTRAS + '02 Verb Tables.md')) b('Verb tables', () => go(EXTRAS + '02 Verb Tables.md'));
       if (has(EXTRAS + '11 Classroom Greek.md')) b('Classroom Greek', () => go(EXTRAS + '11 Classroom Greek.md'));
       b('Look up a word', () => { const o = document.querySelector('.gq-pop'); if (o) o.remove(); new LookupModal(this.app, this).open(); });
@@ -4090,7 +4097,7 @@ module.exports = class GreekquentStudentLayout extends Plugin {
     const unskip = id => { const v = this.lsGet('dayskip', null); if (v && v.d === dayKey && Array.isArray(v.ids)) this.lsSet('dayskip', { d: dayKey, ids: v.ids.filter(z => z !== id) }); };
     const touch = () => { if (S) this.lsSet('dayTouch', { n, d: dayKey }); };
     const xOpen = x => !x.done() && !skipped(x.id);
-    let curX = null, shownX = null, footBtn = null;
+    let curX = null, shownX = null, footBtn = null; let trkPrev = null;
     const has = k => { try { return !!(store && store.getItem(k)); } catch (e) { return false; } };
     const put = k => { try { if (store) store.setItem(k, '1'); } catch (e) {} };
     const skey = key + '-s', ykey = key + '-say';
@@ -4189,11 +4196,13 @@ module.exports = class GreekquentStudentLayout extends Plugin {
         const IDS = [...pre.map(x => x.id), ...CORE, ...post.map(x => x.id)];
         const coreNow = !sceneSeen ? 'scene' : !wordsSeen && nw.length ? 'words' : RC && !RC.done && !skipped('c:recall') ? 'recall' : i < order().length && !skipped('c:build') ? 'build' : !said && !skipped('c:say') ? 'say' : '';
         // A step before the scene waits only until the scene is started; one after Say it waits only once the story is done.
-        const xNow = (!sceneSeen && pre.find(xOpen)) || (!coreNow && post.find(xOpen)) || null;
+        // Letters are a track of their own: always there to open, never put in front by the app.
+        const xNow = (!sceneSeen && pre.find(x => x.id !== 'abc' && xOpen(x))) || (!coreNow && post.find(xOpen)) || null;
         const nowId = xNow ? xNow.id : coreNow; curX = xNow;
         const stepNow = nowId ? IDS.indexOf(nowId) : IDS.length;
-        const strip = wrap.createDiv({ cls: 'gq-daysteps' + (IDS.length > 6 ? ' is-tight' : IDS.length > 4 ? ' is-snug' : ''), attr: { 'aria-label': 'Today\'s steps' } });
-        const NM = { scene: 'Scene', words: 'Words', recall: 'Recall', build: 'Build', say: 'Say it' }, NAMES = IDS.map(k => NM[k] || xOf(k).name);
+        // Tracks: the steps stand in a column on the left, each with its own line of the last two weeks.
+        wrap.addClass('gq-tracks'); const strip = wrap.createDiv({ cls: 'gq-daysteps is-col', attr: { 'aria-label': 'Today\'s tracks' } });
+        const NM = { scene: 'Cartoon', words: 'Words', recall: 'Recall', build: 'Build', say: 'Say it' }, NAMES = IDS.map(k => NM[k] || xOf(k).name);
         // done: finished. skip: passed without doing it (still opens). now: where you are.
         const stOf = k => { const x = xOf(IDS[k]); if (k === stepNow) return 'now'; if (x) return x.done() ? 'done' : (k < stepNow || skipped(x.id)) ? 'skip' : ''; return k < stepNow ? (skipped('c:' + IDS[k]) ? 'skip' : 'done') : ''; };
         // Any step can be opened, in any order. Going ahead passes over the steps in between for today; each still opens from the strip.
@@ -4204,7 +4213,7 @@ module.exports = class GreekquentStudentLayout extends Plugin {
             else if (id === 'recall') { if (RC && !RC.done) skip('c:recall'); }
             else if (id === 'build') { if (i < order().length) skip('c:build'); }
             else if (id === 'say') { if (!said) skip('c:say'); } }
-          unskip(IDS[k]); unskip('c:' + IDS[k]); look = null; paint(); toTop(); };
+          unskip(IDS[k]); unskip('c:' + IDS[k]); look = null; trkPrev = null; paint(); toTop(); };
         const canLook = k => { const st = stOf(k); return (st === 'done' || st === 'skip') && !(IDS[k] === 'words' && !nw.length); };
         if (look !== null && (IDS.indexOf(look) < 0 || !canLook(IDS.indexOf(look)))) look = null;
         NAMES.forEach((t, k) => {
@@ -4217,6 +4226,17 @@ module.exports = class GreekquentStudentLayout extends Plugin {
           else if (k > stepNow) { const b = strip.createEl('button', { cls: cls + ' is-next', text: t, attr: { 'aria-label': 'Go to ' + t } }); b.onclick = () => jump(k); }
           else strip.createSpan({ cls, text: t, attr: { 'aria-label': t } });
         });
+        { const log = this.lsGet('trk', null), T = log && typeof log === 'object' ? log : {}, cur = {}; let changed = false;
+          IDS.forEach((id, k) => { cur[id] = stOf(k) === 'done'; if (trkPrev && cur[id] && !trkPrev[id]) { (T[id] = T[id] || {})[dayKey] = 1; changed = true; } });
+          trkPrev = cur; if (changed) { const cut = ymd(new Date(Date.now() - 70 * 864e5)); for (const id in T) for (const d in T[id]) if (d < cut) delete T[id][d]; this.lsSet('trk', T); }
+          const days = Array.from({ length: 14 }, (_, j) => ymd(new Date(Date.now() - (13 - j) * 864e5)));
+          [...strip.children].forEach((el, k) => { const id = IDS[k], t = NAMES[k], on = days.map(d => !!(T[id] && T[id][d])), cnt = on.filter(Boolean).length;
+            el.empty(); el.createSpan({ cls: 'gq-trk-n', text: t }); if (id === 'abc') el.style.order = '9';
+            let p = 'M0 11'; on.forEach((v, j) => { const x = j * 4; p += v ? ` L${x} 11 L${x + 1.5} 2 L${x + 3} 11` : ''; }); p += ' L56 11';
+            const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sv.setAttribute('viewBox', '0 0 56 13'); sv.setAttribute('class', 'gq-trk-l'); sv.setAttribute('aria-hidden', 'true');
+            const pa = document.createElementNS('http://www.w3.org/2000/svg', 'path'); pa.setAttribute('d', p); sv.appendChild(pa); el.appendChild(sv);
+            el.setAttribute('aria-label', (el.getAttribute('aria-label') || t) + ', ' + cnt + ' of the last 14 days'); });
+          requestAnimationFrame(() => { if (strip.isConnected) wrap.style.minHeight = (strip.offsetHeight + 8) + 'px'; }); }
         // The cartoon is always one tap away, whatever step you are on.
         if ((nowId !== 'scene' || look !== null) && n <= SCENE_DAYS) { const cw = wrap.createDiv('gq-cv-watch'); cw.createEl('button', { text: '\u25b6 Watch the cartoon', cls: 'gq-mini', attr: { 'aria-label': 'Watch today\'s cartoon' } }).onclick = () => this.openApp('story', '#d=' + n + '&today'); }
         if (look !== null && xOf(look)) { mountX(xOf(look), true); return; }
@@ -4618,6 +4638,39 @@ module.exports = class GreekquentStudentLayout extends Plugin {
       const r = el.createDiv('gq-row gq-pillrow'); const a = r.createEl('button', { text: 'Another round', cls: 'mod-cta gq-pill' }); a.onclick = () => { api.close(); setTimeout(() => this.cousinSpelling(), 230); };
       const d = r.createEl('button', { text: 'Done', cls: 'gq-ghost' }); d.onclick = () => api.close(); this.moAdd('did', 'cousinsp', 1); } };
     this.pop('Cousin spelling', [chart, ...Array.from({ length: N }, (_, k) => q(k)), end]);
+  }
+  // Κρεμάλα (Hangman) for class: a word the class has met, the Greek letters as keys, and the Greek to say while playing.
+  // Seven olives instead of a gallows; a miss drops one. It changes no colors and keeps no score.
+  async hangman(own) {
+    const words = await this.wordIndex(), les = await this.currentLesson().catch(() => 1);
+    const flat = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ς/g, 'σ');
+    const fit = w => /^[\u0370-\u03ff]{4,10}$/.test(w.word);
+    let pool = words.filter(w => fit(w) && (w.lessons || []).some(l => +l <= les)); if (pool.length < 12) pool = words.filter(w => fit(w) && w.rank <= 300);
+    const w = own ? { word: own, english: (words.find(x => x.word === own) || {}).english || '' } : pool[Math.floor(Math.random() * pool.length)];
+    if (!w) { new Notice('The word list is still loading. Try again in a moment.'); return; }
+    const L = [...w.word], F = L.map(flat), got = new Set(), MAX = 7; let miss = 0, over = false;
+    this.pop('\u039a\u03c1\u03b5\u03bc\u03ac\u03bb\u03b1', [{ label: '', build: (el, api) => {
+      el.addClass('gq-hm');
+      const ol = el.createDiv({ cls: 'gq-hm-olives', attr: { 'aria-label': 'Olives left' } }); for (let i = 0; i < MAX; i++) ol.createSpan({ cls: 'gq-hm-olive' });
+      const slot = el.createDiv({ cls: 'gq-hm-slot gq-noph', attr: { lang: 'el' } });
+      const line = el.createDiv({ cls: 'gq-hm-line', attr: { lang: 'el' }, text: '\u0388\u03c7\u03b5\u03b9 \u2026;' });
+      const keys = el.createDiv('gq-hm-keys gq-noph'), after = el.createDiv('gq-hm-after');
+      const draw = () => { slot.empty(); L.forEach((ch, i) => slot.createSpan({ cls: 'gq-hm-ch' + (got.has(F[i]) || over ? ' is-on' : ''), text: got.has(F[i]) || over ? ch : '' })); [...ol.children].forEach((o, i) => o.toggleClass('is-gone', i >= MAX - miss)); };
+      const end = won => { over = true; draw(); keys.remove(); line.setText(won ? '\u039c\u03c0\u03c1\u03ac\u03b2\u03bf! \u0397 \u03bb\u03ad\u03be\u03b7 \u03b5\u03af\u03bd\u03b1\u03b9 ' + w.word + '.' : '\u0397 \u03bb\u03ad\u03be\u03b7 \u03b5\u03af\u03bd\u03b1\u03b9 ' + w.word + '.'); say(w.word);
+        if (w.english) after.createDiv({ cls: 'gq-hint', text: w.english });
+        const r = after.createDiv('gq-row gq-pillrow'); const a = r.createEl('button', { text: '\u0386\u03bb\u03bb\u03b7 \u03bb\u03ad\u03be\u03b7', cls: 'mod-cta gq-pill', attr: { lang: 'el', 'aria-label': 'Another word' } }); a.onclick = () => { api.close(); setTimeout(() => this.hangman(), 230); };
+        const d = r.createEl('button', { text: 'Done', cls: 'gq-ghost' }); d.onclick = () => api.close(); };
+      for (const x of LNAMES) { const b = keys.createEl('button', { cls: 'gq-hm-key', attr: { lang: 'el', 'aria-label': x.n } }); b.createSpan({ cls: 'gq-hm-kl', text: x.u + x.l }); b.createSpan({ cls: 'gq-hm-kn', text: x.n });
+        b.onclick = () => { if (over || b.disabled) return; b.disabled = true; const hit = F.includes(x.l); got.add(x.l); if (!hit) miss++;
+          line.setText(hit ? '\u039d\u03b1\u03b9, \u03ad\u03c7\u03b5\u03b9 ' + x.n + '.' : '\u038c\u03c7\u03b9, \u03b4\u03b5\u03bd \u03ad\u03c7\u03b5\u03b9 ' + x.n + '.'); say((hit ? '\u039d\u03b1\u03b9, \u03ad\u03c7\u03b5\u03b9 ' : '\u038c\u03c7\u03b9, \u03b4\u03b5\u03bd \u03ad\u03c7\u03b5\u03b9 ') + (x.sp || x.n) + '.');
+          b.addClass(hit ? 'is-hit' : 'is-miss'); draw(); if (F.every(c => got.has(c))) end(true); else if (miss >= MAX) end(false); }; }
+      // The teacher's own word: typed hidden, so the class does not see it.
+      const mine = el.createDiv('gq-hm-mine'); const mb = mine.createEl('button', { text: 'Use my own word', cls: 'gq-ghost' });
+      mb.onclick = () => { mb.remove(); const inp = mine.createEl('input', { attr: { type: 'password', placeholder: 'Type a Greek word', autocomplete: 'off', autocapitalize: 'off', lang: 'el', 'aria-label': 'Your own word, hidden as you type' } }); const go = mine.createEl('button', { text: 'Start', cls: 'mod-cta' });
+        const start = () => { const v = inp.value.trim().toLowerCase(); if (!/^[\u0370-\u03ff]{2,14}$/.test(v)) { new Notice('One Greek word, letters only.'); return; } api.close(); setTimeout(() => this.hangman(v), 230); };
+        go.onclick = start; inp.onkeydown = e => { if (e.key === 'Enter') start(); }; inp.focus(); };
+      draw();
+    } }]);
   }
   somethingNew() {
     const pick = a => a[Math.floor(Math.random() * a.length)];
