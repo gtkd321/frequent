@@ -1,0 +1,18 @@
+:root{--bg:#faf7f0;--ink:#2a2418;--mut:#7a6f5c;--acc:#8a1c1c;--card:#fff;--line:#e4dccb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Georgia,serif}
+header{padding:14px 18px;border-bottom:1px solid var(--line)}header a{color:var(--acc);text-decoration:none;font-weight:bold}
+main{max-width:760px;margin:auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0;cursor:pointer}
+.card small,.mut{color:var(--mut);font-size:14px}
+.gr{font-size:20px}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+button{font:inherit;font-size:15px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
+button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+textarea{width:100%;font:inherit;min-height:70px;border:1px solid var(--line);border-radius:8px;padding:8px}
+.tok{display:inline-block;margin:3px;padding:4px 9px;border:1px solid var(--line);border-radius:6px;background:#fff;font-size:19px;cursor:pointer}
+.slot{min-height:46px;border:1px dashed var(--mut);border-radius:8px;padding:4px;margin:8px 0}
+.ok{color:#2c6b2c}.bad{color:var(--acc)}
+.word{display:inline-block;margin:0 8px 12px 0;text-align:center}
+.syl{display:inline-block;padding:2px 3px;cursor:pointer;border-radius:4px;font-size:19px}
+.v{display:block;font:13px monospace;color:var(--mut)}.s1{background:#f3d6d0}.s05{background:#f7ecd2}
+.line{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+.code{font:14px monospace;color:var(--acc);word-break:break-all}
