@@ -140,6 +140,12 @@ function addLog(ex, vals, twist, feel, note) {
   const e = Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: ymd(), t: Date.now(), ex: ex.id, tw: twist, p: p.n, why: p.why }, vals);
   if (feel) e.f = feel; if (note) e.note = note;
   S.log.push(e); save(); paintMo(true);
+  // Orbit: tell Frequent Notes about firsts and notes. Plain repeats stay here.
+  if (window.Orbit) {
+    const tw = twist !== 'Standard' ? ` (${twist.toLowerCase()})` : '';
+    if (p.why === 'new exercise' || p.why === 'new twist') Orbit.send('workouts', `First time: ${ex.n}${tw}, ${fmtSet(ex, e)}.${note ? ' ' + note : ''}`, { tags: ['training', p.why === 'new exercise' ? 'new-exercise' : 'new-twist'], key: e.id });
+    else if (note) Orbit.send('workouts', `${ex.n}${tw}, ${fmtSet(ex, e)}: ${note}`, { tags: ['training'], key: e.id });
+  }
   toast(`+${p.n} momentum${p.why ? ' · ' + p.why : ''}`, () => { S.log = S.log.filter(x => x.id !== e.id); save(); paintMo(); render(); toast('Removed'); });
   render();
 }

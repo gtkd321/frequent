@@ -26,7 +26,9 @@ const low = s => String(s).trim().toLowerCase();
 
 // ---------- Rules ----------
 const STEPS = [1, 3, 7, 14, 30, 60, 120]; // days until a review line comes back
-const SRC = { typed: 'Typed', mindchuk: 'MindChuk', paper: 'Paper', file: 'File', claude: 'Claude' };
+const SRC = { typed: 'Typed', mindchuk: 'MindChuk', paper: 'Paper', file: 'File', claude: 'Claude', app: 'App' };
+// Insights from the other Frequent apps carry the app's name instead of a fixed label.
+const srcName = (src, app) => src === 'app' ? (window.Orbit ? Orbit.name(app) : 'App') : (SRC[src] || 'Typed');
 
 // Handwriting recognition makes the same few mistakes. Fix them before reading the symbols.
 const tidy = t => String(t || '').replace(/\r\n?/g, '\n').split('\n').map(l => l
@@ -47,7 +49,7 @@ const titleOf = t => { const ls = String(t).split('\n').map(l => l.trim()).filte
 
 // ---------- State ----------
 const KEY = 'fnt';
-const blank = () => ({ v: 1, inbox: [], notes: [], cards: [], cleared: [], seeded: [] });
+const blank = () => ({ v: 1, inbox: [], notes: [], cards: [], cleared: [], seeded: [], orbitAt: 0, orbit: [] });
 let S = blank();
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') S = Object.assign(blank(), s); } catch (e) { /* keep old text untouched */ }
 let saveT; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Could not save in this browser. Save a backup file from the menu.'); } }, 100); };
@@ -96,15 +98,15 @@ function maximToday(t) {
   return all[((k % all.length) + all.length) % all.length];
 }
 function ensureNote(title) { return noteByTitle(title) || newNote(title.trim(), ''); }
-function appendDaily(text, src) {
+function appendDaily(text, src, app) {
   const n = ensureNote(dailyTitle());
-  const stamp = `- ${hm()}${src && src !== 'typed' ? ' · ' + SRC[src] : ''}`;
+  const stamp = `- ${hm()}${src && src !== 'typed' ? ' · ' + srcName(src, app) : ''}`;
   n.body = (n.body ? n.body.replace(/\s+$/, '') + '\n\n' : '') + stamp + '\n' + text;
   n.upd = Date.now(); syncCards(n); return n;
 }
-function capture(text, src = 'typed', d = ymd()) {
+function capture(text, src = 'typed', d = ymd(), app) {
   const t = tidy(text); if (!t) return null;
-  const it = { id: uid(), t, src, d }; S.inbox.unshift(it); return it;
+  const it = { id: uid(), t, src, d }; if (app) it.app = app; S.inbox.unshift(it); return it;
 }
 
 // ---------- UI shell ----------
@@ -164,9 +166,11 @@ function today(m) {
   m.append(h('h2', { id: 'inbox' }, 'Inbox ', S.inbox.length ? h('span', { class: 'n' }, S.inbox.length) : null));
   if (!S.inbox.length) m.append(h('div', { class: 'empty' }, 'Inbox clear.', h('br'), h('span', { class: 'hint' }, 'Type above, or bring in MindChuk texts and handwritten pages.')));
   else {
-    if (S.inbox.length > 1) m.append(h('div', { class: 'row end' }, h('button', { class: 'btn ghost sm', onclick: () => { const s = snap(); const n = S.inbox.length; [...S.inbox].reverse().forEach(it => appendDaily(it.t, it.src)); S.cleared.push(...S.inbox.map(i => i.id)); S.inbox = []; save(); render(); toast(`${n} added to today’s note`, undoTo(s)); } }, 'All to today’s note')));
+    if (S.inbox.length > 1) m.append(h('div', { class: 'row end' }, h('button', { class: 'btn ghost sm', onclick: () => { const s = snap(); const n = S.inbox.length; [...S.inbox].reverse().forEach(it => appendDaily(it.t, it.src, it.app)); S.cleared.push(...S.inbox.map(i => i.id)); S.inbox = []; save(); render(); toast(`${n} added to today’s note`, undoTo(s)); } }, 'All to today’s note')));
     for (const it of S.inbox) m.append(inboxCard(it));
   }
+
+  orbitSection(m);
 
   // Resurface
   const old = resurface(t);
@@ -189,7 +193,7 @@ const preview = b => b.split('\n').map(l => l.replace(/^#+\s+|^-\s+(\[[ x]\]\s+)
 function inboxCard(it) {
   const qs = it.t.split('\n').filter(isQ).length;
   const card = h('article', { class: 'ib' },
-    h('div', { class: 'ib-h' }, h('span', { class: 'src s-' + it.src }, SRC[it.src] || 'Typed'), h('span', { class: 'hint' }, niceDay(it.d)),
+    h('div', { class: 'ib-h' }, h('span', { class: 'src s-' + it.src }, srcName(it.src, it.app)), h('span', { class: 'hint' }, niceDay(it.d)),
       qs ? h('span', { class: 'qpill' }, `${qs} to review`) : null),
     h('div', { class: 'md' }, md(it.t, { inert: true })));
   const edit = () => {
@@ -200,7 +204,7 @@ function inboxCard(it) {
   card.querySelector('.md').addEventListener('click', edit);
   const done = (msg, fn) => { const s = snap(); fn(); S.inbox = S.inbox.filter(x => x.id !== it.id); S.cleared.push(it.id); save(); render(); toast(msg, undoTo(s)); };
   card.append(h('div', { class: 'row acts' },
-    h('button', { class: 'btn go', onclick: () => done('Added to today’s note', () => appendDaily(it.t, it.src)) }, 'Today’s note'),
+    h('button', { class: 'btn go', onclick: () => done('Added to today’s note', () => appendDaily(it.t, it.src, it.app)) }, 'Today’s note'),
     h('button', { class: 'btn', onclick: () => { let n; done('Saved as a note', () => { n = existingOrNew(it); }); } }, 'New note'),
     h('button', { class: 'btn ghost', onclick: () => done('Cleared', () => {}) }, 'Clear')));
   return card;
@@ -499,12 +503,12 @@ Rules:
 - Health, medication or dosing ideas become questions or research notes. Never give dosing instructions.
 - Turn things the user means to do into "[ ] " tasks.
 - Plain, short sentences. No preamble.`;
-async function askClaude(text) {
+async function askClaude(text, system = PROMPT, label = 'Brain dump') {
   const titles = S.notes.filter(n => !/^\d{4}-\d{2}-\d{2}$/.test(n.title)).map(n => n.title).slice(0, 300);
   const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
     headers: { 'x-api-key': claudeKey(), 'anthropic-version': '2023-06-01', 'content-type': 'application/json', 'anthropic-dangerous-direct-browser-access': 'true' },
-    body: JSON.stringify({ model: MODEL, max_tokens: 8000, system: PROMPT,
-      messages: [{ role: 'user', content: `Existing note titles: ${JSON.stringify(titles)}\n\nToday: ${ymd()}\n\nBrain dump:\n${text}` }] }) });
+    body: JSON.stringify({ model: MODEL, max_tokens: 8000, system,
+      messages: [{ role: 'user', content: `Existing note titles: ${JSON.stringify(titles)}\n\nToday: ${ymd()}\n\n${label}:\n${text}` }] }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const m = j?.error?.message || ''; throw new Error(r.status === 401 ? 'Claude did not accept the key. Check it in Menu › Claude key.' : r.status === 429 ? 'Claude is busy or the spend limit was reached. Try again soon.' : (m || 'Claude could not be reached.')); }
   const out = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
@@ -550,6 +554,74 @@ function claudeSheet(then) {
   setTimeout(() => inp.focus(), 30);
 }
 
+// ---------- Orbit: insights from the other Frequent apps ----------
+// Every Frequent app sits on the same site, so they share this browser. Apps send short insights to
+// "fq-orbit" (see ../orbit.js); Notes brings new ones into the Inbox, tagged with the app's name.
+// Notes keeps a small log of them (S.orbit) to spot the same idea turning up in different apps.
+function pullOrbit() {
+  if (!window.Orbit) return 0;
+  const fresh = Orbit.since(S.orbitAt || 0).filter(x => x.app !== 'notes');
+  if (!fresh.length) return 0;
+  for (const x of fresh) {
+    const tags = [x.app, ...(x.tags || [])].filter((v, i, a) => a.indexOf(v) === i).map(t => '#' + t).join(' ');
+    capture(`${x.text}\n${tags}`, 'app', ymd(new Date(x.at)), x.app);
+    S.orbit.push({ app: x.app, at: x.at, tags: x.tags || [], text: String(x.text).slice(0, 300) });
+  }
+  S.orbit = S.orbit.slice(-300);
+  S.orbitAt = Math.max(S.orbitAt || 0, ...fresh.map(x => x.at));
+  save(); return fresh.length;
+}
+// The same tag sent by two or more apps in the last 30 days is a possible connection.
+function orbitLinks() {
+  const cut = Date.now() - 30 * 864e5, by = {};
+  for (const x of S.orbit) if (x.at >= cut) for (const t of x.tags) { if (t === x.app || (window.Orbit && Orbit.APPS[t])) continue; (by[t] = by[t] || new Set()).add(x.app); }
+  return Object.entries(by).filter(([, a]) => a.size > 1).map(([t, a]) => ({ t, apps: [...a] })).slice(0, 3);
+}
+function orbitSection(m) {
+  const week = Date.now() - 7 * 864e5, counts = {};
+  for (const x of S.orbit) if (x.at >= week) counts[x.app] = (counts[x.app] || 0) + 1;
+  const apps = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  m.append(h('h2', {}, 'Orbit'));
+  if (!S.orbit.length) { m.append(h('div', { class: 'empty' }, h('span', { class: 'hint' }, 'Your other Frequent apps send insights here as you use them.'))); return; }
+  const box = h('div', { class: 'orbit' });
+  box.append(h('div', { class: 'ring' }, h('span', { class: 'core' }, 'Notes'),
+    ...(apps.length ? apps : [['', 0]]).filter(([a]) => a).map(([a, n]) => h('button', { class: 'chip', onclick: () => { q = '#' + a; go('notes'); } }, `${Orbit.name(a)} ${n}`)),
+    apps.length ? null : h('span', { class: 'hint' }, 'Quiet this week')));
+  for (const l of orbitLinks()) box.append(h('p', { class: 'olink' }, h('b', {}, '#' + l.t), ` came up in ${l.apps.map(a => Orbit.name(a)).join(' and ')}.`));
+  box.append(h('div', { class: 'row' }, h('button', { class: 'btn', onclick: connect }, 'Find connections'),
+    h('span', { class: 'hint grow' }, 'Claude reads the last 30 days of app insights')));
+  m.append(box);
+}
+const CONNECT_PROMPT = `You are the second brain at the center of a family of small personal apps (Frequent).
+You get recent insights the apps sent, each marked with its app, plus the user's existing note titles.
+Find 1 to 3 connections across different apps that the user would not see from inside one app:
+a shared pattern, a cause in one app showing up as an effect in another, or a next step that serves two at once.
+Return ONLY a JSON array, no other text: [{"title": "...", "body": "..."}]
+Rules:
+- Each note names the apps it draws on and quotes or paraphrases the insights it uses. Never invent data.
+- Link existing notes with [[Title]] where they fit, and tag each app as #appname.
+- End each body with one short question line ending in "?" so it comes back for review.
+- Body uses only "## " headings, "- " bullets, "[ ] " tasks, [[links]], #tags and "?" lines.
+- Plain, short sentences. If nothing real connects, return [].`;
+async function connect() {
+  const cut = Date.now() - 30 * 864e5, recent = S.orbit.filter(x => x.at >= cut);
+  if (!recent.length) return toast('No app insights in the last 30 days yet');
+  if (!claudeKey()) return claudeSheet(connect);
+  if (busy) return; busy = true; toast('Looking for connections…');
+  try {
+    const text = recent.map(x => `[${Orbit.name(x.app)} · ${ymd(new Date(x.at))}] ${x.text}${x.tags.length ? ' (' + x.tags.map(t => '#' + t).join(' ') + ')' : ''}`).join('\n');
+    const notes = await askClaude(text, CONNECT_PROMPT, 'App insights');
+    for (const n of notes.reverse()) capture(`# ${n.title}\n${n.body}`, 'claude');
+    save(); render();
+    toast(notes.length ? `${notes.length} connection${notes.length > 1 ? 's' : ''} in your inbox` : 'No clear connections yet. Keep using your apps.');
+  } catch (e) { toast(e.message); }
+  finally { busy = false; }
+}
+const orbitRefresh = () => { const n = pullOrbit(); if (n) { render(); toast(`${n} new from your apps`); } };
+if (window.Orbit) Orbit.on(orbitRefresh);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) orbitRefresh(); });
+
 plantSeeds();
+pullOrbit();
 render();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
