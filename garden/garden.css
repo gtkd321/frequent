@@ -1,0 +1,29 @@
+/* Frequent garden: shared notes of Daniel Ilias Houlis. Pages are written by Frequent Notes. */
+:root { --bg: #f5f1e8; --paper: #fffdf7; --ink: #1f1d1a; --muted: #6b655b; --line: #e2dccd; --green: #2e7d4f; --blue: #2c5a8c; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg: #15171c; --paper: #1d2027; --ink: #ece8de; --muted: #a39d90; --line: #2f333c; --green: #4fa673; --blue: #8db4e2; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 Georgia, 'Iowan Old Style', 'Times New Roman', serif; -webkit-text-size-adjust: 100%; }
+header, main, footer { max-width: 680px; margin: 0 auto; padding: 0 20px; }
+header { padding-top: 22px; padding-bottom: 6px; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+.home { color: var(--ink); text-decoration: none; font-weight: 600; font-size: 15px; }
+.home span { color: var(--muted); font-weight: 400; }
+a { color: var(--blue); text-underline-offset: 2px; }
+h1 { font-size: 2rem; line-height: 1.2; margin: 18px 0 6px; }
+h2 { font-size: 1.3rem; margin: 28px 0 8px; } h3, h4 { font-size: 1.1rem; margin: 22px 0 6px; }
+.meta, .hint, footer, .notes span, .tags { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; color: var(--muted); }
+.meta a { color: inherit; }
+blockquote { margin: 14px 0; padding: 2px 0 2px 16px; border-left: 3px solid var(--line); color: var(--muted); }
+ul { padding-left: 22px; } ul.tasks { list-style: none; padding-left: 4px; } li.done { color: var(--muted); }
+.q { font-style: italic; }
+code { font-size: .9em; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.tg { display: inline-block; margin: 0 6px 6px 0; padding: 1px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); font-size: 13px; color: var(--muted); }
+.tg i { font-style: normal; opacity: .7; }
+.notes { list-style: none; padding: 0; margin: 22px 0; border-top: 1px solid var(--line); }
+.notes li { padding: 12px 0; border-bottom: 1px solid var(--line); display: grid; gap: 2px; }
+.notes a { font-size: 1.1rem; text-decoration: none; color: var(--ink); font-weight: 600; }
+.notes a:hover { color: var(--blue); }
+.intro h1 a { color: var(--ink); text-decoration: none; }
+.links, .mentions { margin-top: 30px; border-top: 1px solid var(--line); }
+.mentions ul { list-style: none; padding: 0; } .mentions li { margin: 10px 0; font-size: 15px; }
+footer { margin-top: 40px; padding-top: 14px; padding-bottom: 30px; border-top: 1px solid var(--line); }
+footer p { margin: 4px 0; }

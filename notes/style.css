@@ -235,3 +235,10 @@ h2 .n { color: var(--muted); font-weight: 400; }
 .orbit .ring { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
 .orbit .core { font-weight: 600; padding: 4px 12px; border-radius: 999px; border: 2px solid var(--green); color: var(--green); }
 .orbit .olink { margin: 4px 0 10px; color: var(--muted); }
+
+/* Garden */
+.btn.share { border-style: dashed; color: var(--muted); }
+.btn.share.on { border-style: solid; color: var(--green); border-color: color-mix(in srgb, var(--green) 55%, var(--line)); background: color-mix(in srgb, var(--green) 9%, var(--paper)); }
+.gbar { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); font-size: 14px; color: var(--muted); }
+.gbar b { color: var(--ink); font-weight: 600; }
+a.nrow { text-decoration: none; color: inherit; }

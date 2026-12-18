@@ -26,7 +26,7 @@ const low = s => String(s).trim().toLowerCase();
 
 // ---------- Rules ----------
 const STEPS = [1, 3, 7, 14, 30, 60, 120]; // days until a review line comes back
-const SRC = { typed: 'Typed', mindchuk: 'MindChuk', paper: 'Paper', file: 'File', claude: 'Claude', app: 'App' };
+const SRC = { typed: 'Typed', mindchuk: 'MindChuk', paper: 'Paper', file: 'File', claude: 'Claude', app: 'App', web: 'Web' };
 // Insights from the other Frequent apps carry the app's name instead of a fixed label.
 const srcName = (src, app) => src === 'app' ? (window.Orbit ? Orbit.name(app) : 'App') : (SRC[src] || 'Typed');
 
@@ -130,7 +130,7 @@ $('#mo').onclick = () => { go('today'); setTimeout(() => $('#inbox')?.scrollInto
 $('#menuB').onclick = e => { e.stopPropagation(); $('#menu').hidden = !$('#menu').hidden; };
 document.addEventListener('click', e => { if (!$('#menu').hidden && !e.target.closest('#menu')) $('#menu').hidden = true; });
 $('#menu').addEventListener('click', e => { const a = e.target.closest('button')?.dataset.act; if (!a) return; $('#menu').hidden = true;
-  ({ symbols: symbolsSheet, template: downloadTemplate, obsidian: exportObsidian, backup: saveBackup, claude: claudeSheet })[a]?.(); });
+  ({ symbols: symbolsSheet, template: downloadTemplate, obsidian: exportObsidian, backup: saveBackup, claude: claudeSheet, garden: gardenSheet, ghkey: ghSheet })[a]?.(); });
 
 function render() {
   paintTop();
@@ -334,6 +334,9 @@ function notesList(m) {
   const inp = h('input', { class: 'search', type: 'search', placeholder: 'Search notes, or #tag', value: q, 'aria-label': 'Search notes' });
   m.append(h('div', { class: 'row head' }, h('h1', { class: 'grow' }, 'Notes'), h('button', { class: 'btn go', onclick: () => { const n = newNote('Untitled'); save(); go('notes', n.id); setTimeout(() => editNote(n), 0); } }, 'New note')));
   m.append(inp);
+  const sh = shared().length, wait = gardenWaiting();
+  if (sh || S.gardenAt) m.append(h('div', { class: 'gbar' }, h('span', { class: 'grow' }, `Garden: ${sh} shared`, wait ? h('b', {}, ` · ${wait} waiting`) : ''),
+    h('button', { class: 'btn' + (wait ? ' go' : ''), onclick: gardenSheet }, wait ? 'Publish' : 'Garden')));
   const tagRow = h('div', { class: 'filters' });
   const counts = {}; for (const n of S.notes) for (const t of tagsOf(n.body)) counts[t] = (counts[t] || 0) + 1;
   Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 12).forEach(([t]) =>
@@ -358,8 +361,11 @@ function noteView(m, id) {
   const n = noteById(id); if (!n) { view = null; return notesList(m); }
   if (n.seen !== ymd()) { n.seen = ymd(); save(); }
   m.append(h('div', { class: 'row head' }, h('button', { class: 'btn ghost back', onclick: () => go('notes') }, '← Notes'), h('span', { class: 'grow' }),
+    h('button', { class: 'btn ghost', onclick: () => findKin(n) }, 'Find kin'),
+    h('button', { class: 'btn share' + (n.share ? ' on' : ''), 'aria-pressed': n.share ? 'true' : 'false', onclick: () => toggleShare(n) }, n.share ? 'Shared' : 'Private'),
     h('button', { class: 'btn', onclick: () => editNote(n) }, 'Edit')));
   m.append(h('h1', { class: 'ntitle' }, n.title));
+  if (n.share) m.append(h('p', { class: 'hint tight' }, pubFiles().includes(gardenSlug(n) + '.html') ? h('a', { href: noteUrl(n), target: '_blank', rel: 'noopener' }, 'In your garden') : 'Goes to your garden when you publish', ' · ', h('a', { href: '#', onclick: e => { e.preventDefault(); gardenSheet(); } }, 'Garden')));
   const body = n.body.trim() ? md(n.body) : h('div', { class: 'empty' }, 'Empty. Tap Edit to write.');
   body.classList?.add('md', 'note');
   body.addEventListener('change', e => { const cb = e.target; if (cb.dataset.line == null) return;
@@ -619,9 +625,266 @@ async function connect() {
 }
 const orbitRefresh = () => { const n = pullOrbit(); if (n) { render(); toast(`${n} new from your apps`); } };
 if (window.Orbit) Orbit.on(orbitRefresh);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) orbitRefresh(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { orbitRefresh(); pullMentions(); } });
+
+// ---------- Garden: notes you choose to share ----------
+// Every note is private until you tap Private → Shared. Publish writes only shared notes to
+// gtkd321/frequent/garden/ as web pages, an Atom feed and Gemini (gemtext) files, in one commit.
+// The GitHub key lives only in this browser (localStorage "fnt-github"), never in backups or the site.
+// Other sites can answer a garden note with a Webmention; replies come back to the Inbox as "Web".
+const GK = 'fnt-github', REPO = 'gtkd321/frequent', SITE = 'https://gtkd321.github.io/frequent/', GARDEN = SITE + 'garden/', AUTHOR = 'Daniel Ilias Houlis';
+const ghKey = () => { try { return localStorage.getItem(GK) || ''; } catch (e) { return ''; } };
+const shared = () => S.notes.filter(n => n.share);
+const slugOf = t => low(t).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'note';
+function gardenSlug(n) {
+  if (!n.slug) { const used = new Set(S.notes.filter(o => o !== n && o.slug).map(o => o.slug)); let b = slugOf(n.title), x = b, i = 2; while (used.has(x)) x = `${b}-${i++}`; n.slug = x; }
+  return n.slug;
+}
+const noteUrl = n => GARDEN + encodeURI(gardenSlug(n)) + '.html';
+const pubFiles = () => S.gardenFiles || [];
+const gardenWaiting = () => S.notes.filter(n => Math.max(n.share ? n.upd : 0, n.shareAt || 0) > (S.gardenAt || 0) && (n.share || pubFiles().includes(gardenSlug(n) + '.html'))).length;
+function toggleShare(n) {
+  n.share = !n.share; n.shareAt = Date.now(); if (n.share && !n.pub) n.pub = ymd(); gardenSlug(n); save(); render();
+  toast(n.share ? 'Shared. It goes to your garden when you publish.' : 'Private again. It leaves your garden when you publish.');
+}
+
+// Public pages link only to other shared notes. A link to a private note shows as plain text.
+function pubInline(s) {
+  return esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\[\[([^\]\n]+)\]\]/g, (_, t) => { const o = noteByTitle(t.trim().replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"')); return o && o.share ? `<a href="${encodeURI(gardenSlug(o))}.html">${t.trim()}</a>` : t.trim(); })
+    .replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g, '<a href="$1" rel="noopener">$1</a>')
+    .replace(TAG_RE, (_, p, t) => `${p}<span class="tg">#${t}</span>`);
+}
+const stripTitle = n => n.body.replace(/^\s*#+\s+(.*)\n?/, (all, t) => low(t.replace(/\[\[|\]\]/g, '')) === low(n.title) ? '' : all);
+function pubMd(text) {
+  const out = []; let list = null, para = [];
+  const fp = () => { if (para.length) { out.push(`<p>${para.map(pubInline).join('<br>')}</p>`); para = []; } };
+  const fl = () => { if (list) { out.push('</ul>'); list = null; } };
+  for (const raw of String(text).split('\n')) {
+    const l = raw.trimEnd(); let mm;
+    if (!l.trim()) { fp(); fl(); continue; }
+    if ((mm = l.match(/^(#{1,3})\s+(.*)$/))) { fp(); fl(); const k = mm[1].length + 1; out.push(`<h${k}>${pubInline(mm[2])}</h${k}>`); continue; }
+    if ((mm = l.match(/^\s*(?:-\s+)?\[( |x)\]\s+(.*)$/))) { fp(); if (list !== 't') { fl(); out.push('<ul class="tasks">'); list = 't'; } out.push(`<li${mm[1] === 'x' ? ' class="done"' : ''}>${mm[1] === 'x' ? '☑' : '☐'} ${pubInline(mm[2])}</li>`); continue; }
+    if ((mm = l.match(/^\s*-\s+(.*)$/))) { fp(); if (list !== 'u') { fl(); out.push('<ul>'); list = 'u'; } out.push(`<li${isQ(l) ? ' class="q"' : ''}>${pubInline(mm[1])}</li>`); continue; }
+    if ((mm = l.match(/^>\s?(.*)$/))) { fp(); fl(); out.push(`<blockquote>${pubInline(mm[1])}</blockquote>`); continue; }
+    fl(); if (isQ(l)) { fp(); out.push(`<p class="q">${pubInline(l)}</p>`); continue; }
+    para.push(l);
+  }
+  fp(); fl(); return out.join('\n');
+}
+// Gemtext has no inline links, so links to other shared notes and web links go on their own lines.
+function pubGmi(n) {
+  const links = [];
+  const body = stripTitle(n).split('\n').map(l => {
+    let x = l.trimEnd();
+    for (const t of linksOf(x)) { const o = noteByTitle(t); if (o && o.share && !links.some(k => k.startsWith(`=> ${gardenSlug(o)}.gmi`))) links.push(`=> ${gardenSlug(o)}.gmi ${o.title}`); }
+    for (const u of x.match(/https?:\/\/[^\s<]+[^\s<.,;:!?)]/g) || []) if (!links.some(k => k.startsWith('=> ' + u + ' '))) links.push(`=> ${u} ${u}`);
+    x = x.replace(/\[\[([^\]\n]+)\]\]/g, '$1').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1');
+    let mm;
+    if ((mm = x.match(/^(#{1,3})\s+(.*)$/))) return '#'.repeat(Math.min(3, mm[1].length + 1)) + ' ' + mm[2];
+    if ((mm = x.match(/^\s*(?:-\s+)?\[( |x)\]\s+(.*)$/))) return `* ${mm[1] === 'x' ? '☑' : '☐'} ${mm[2]}`;
+    if ((mm = x.match(/^\s*-\s+(.*)$/))) return '* ' + mm[1];
+    if (/^(=>|```)/.test(x)) return ' ' + x;
+    return x;
+  }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return `# ${n.title}\n\nPlanted ${n.pub || ymd()} · tended ${ymd(new Date(n.upd))} · ${AUTHOR}\n\n${body}\n${links.length ? '\n## Links\n' + links.join('\n') + '\n' : ''}\n=> index.gmi ${AUTHOR} · Garden\n=> ${noteUrl(n)} This note on the web\n`;
+}
+const longDay = d => new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+function pubPage(title, body, desc, canon, mentions) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(desc)}">
+<meta name="author" content="${AUTHOR}">
+<link rel="canonical" href="${canon}">
+<link rel="stylesheet" href="garden.css?v=1">
+<link rel="alternate" type="application/atom+xml" title="${AUTHOR} · Garden" href="feed.xml">
+<link rel="webmention" href="https://webmention.io/gtkd321.github.io/webmention">
+<link rel="me" href="https://github.com/gtkd321">
+</head>
+<body>
+<header><a class="home" href="./">${AUTHOR} <span>· Garden</span></a></header>
+<main>
+${body}
+</main>
+<footer><p>Grown in <a href="../notes/">Frequent Notes</a> · <a href="feed.xml">Feed</a> · <a href="index.gmi">Gemini</a> · <a href="../">Frequent apps</a></p><p>© ${new Date().getFullYear()} ${AUTHOR}</p></footer>
+${mentions ? '<script src="mentions.js?v=1"></script>\n' : ''}</body>
+</html>
+`;
+}
+function gardenFiles() {
+  const list = shared().sort((a, b) => b.upd - a.upd), files = {};
+  const about = list.find(n => low(n.title) === 'about');
+  for (const n of list) {
+    const url = noteUrl(n), tags = tagsOf(n.body), bl = backlinks(n).filter(o => o.share);
+    const desc = preview(stripTitle(n)).slice(0, 160);
+    files[gardenSlug(n) + '.html'] = pubPage(`${n.title} · ${AUTHOR}`, `<article class="h-entry">
+<h1 class="p-name">${esc(n.title)}</h1>
+<p class="meta"><a class="u-url" href="${url}">Planted <time class="dt-published" datetime="${n.pub || ymd()}">${longDay(n.pub || ymd())}</time></a> · tended <time class="dt-updated" datetime="${ymd(new Date(n.upd))}">${longDay(ymd(new Date(n.upd)))}</time> · <a class="p-author h-card" href="./">${AUTHOR}</a></p>
+<div class="e-content">
+${pubMd(stripTitle(n))}
+</div>
+${tags.length ? `<p class="tags">${tags.map(t => `<span class="tg p-category">#${esc(t)}</span>`).join(' ')}</p>` : ''}
+</article>
+${bl.length ? `<section class="links"><h2>Linked from</h2><ul>${bl.map(o => `<li><a href="${encodeURI(gardenSlug(o))}.html">${esc(o.title)}</a></li>`).join('')}</ul></section>` : ''}
+<section class="mentions" id="mentions" data-target="${url}"><h2>From other sites</h2><p class="hint">Written about this on your own site? Link to this page and it shows up here.</p></section>`, desc, url, true);
+    files[gardenSlug(n) + '.gmi'] = pubGmi(n);
+  }
+  const intro = about ? pubMd(stripTitle(about)) : `<p>Notes I'm growing in the open: land and farming, building and repair, language, faith and the tools that tie them together. Some are seedlings. If something here connects with your work, write about it on your own site and link back. It will show up on the note.</p>`;
+  const counts = {}; for (const n of list) for (const t of tagsOf(n.body)) counts[t] = (counts[t] || 0) + 1;
+  files['index.html'] = pubPage(`${AUTHOR} · Garden`, `<section class="h-card intro">
+<h1><a class="p-name u-url u-uid" href="${GARDEN}">${AUTHOR}</a></h1>
+<div class="p-note">${intro}</div>
+<p class="hint">Follow by <a href="feed.xml">feed</a>, or in Geminispace with <a href="index.gmi">index.gmi</a>.</p>
+</section>
+${list.length ? `<ul class="notes">${list.filter(n => n !== about).map(n => `<li><a href="${encodeURI(gardenSlug(n))}.html">${esc(n.title)}</a><span>${longDay(ymd(new Date(n.upd)))} · ${esc(preview(stripTitle(n)).slice(0, 110))}</span></li>`).join('\n')}</ul>` : '<p class="hint">Nothing planted yet.</p>'}
+${Object.keys(counts).length ? `<p class="tags">${Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 24).map(([t, c]) => `<span class="tg">#${esc(t)} <i>${c}</i></span>`).join(' ')}</p>` : ''}`, 'Notes shared from the Frequent Notes of ' + AUTHOR, GARDEN, false);
+  const iso = t => new Date(t).toISOString();
+  files['feed.xml'] = `<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+<title>${AUTHOR} · Garden</title>
+<link href="${GARDEN}"/>
+<link rel="self" href="${GARDEN}feed.xml"/>
+<id>${GARDEN}</id>
+<updated>${iso(Math.max(Date.now() - 1, ...list.map(n => n.upd)))}</updated>
+<author><name>${AUTHOR}</name><uri>${GARDEN}</uri></author>
+${list.map(n => `<entry>
+<title>${esc(n.title)}</title>
+<link href="${noteUrl(n)}"/>
+<id>${noteUrl(n)}</id>
+<published>${iso(new Date((n.pub || ymd()) + 'T12:00'))}</published>
+<updated>${iso(n.upd)}</updated>
+<content type="html">${esc(pubMd(stripTitle(n)).replace(/href="(?!https?:)/g, `href="${GARDEN}`))}</content>
+</entry>`).join('\n')}
+</feed>
+`;
+  // Gemini subscription: links whose text starts with a date make this page a feed (companion spec).
+  files['index.gmi'] = `# ${AUTHOR} · Garden\n\n${about ? stripTitle(about).replace(/\[\[|\]\]/g, '').trim() : 'Notes grown in the open: land and farming, building and repair, language, faith and tools.'}\n\n${list.filter(n => n !== about).map(n => `=> ${gardenSlug(n)}.gmi ${ymd(new Date(n.upd))} ${n.title}`).join('\n')}\n\n=> ${GARDEN} This garden on the web\n=> ${GARDEN}feed.xml Atom feed\n`;
+  return files;
+}
+
+async function gh(path, opt = {}) {
+  const r = await fetch('https://api.github.com/repos/' + REPO + path, { ...opt,
+    headers: { Authorization: 'Bearer ' + ghKey(), Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'X-GitHub-Api-Version': '2022-11-28' } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(r.status === 401 ? 'GitHub did not accept the key. Check it in Menu › Garden key.' : r.status === 403 || r.status === 404 ? 'That key cannot write to the Frequent site. Give it Contents: Read and write on gtkd321/frequent.' : (j.message || 'GitHub could not be reached.')); e.status = r.status; throw e; }
+  return j;
+}
+let publishing = false;
+async function publishGarden(then) {
+  if (!ghKey()) return ghSheet(() => publishGarden(then));
+  if (publishing) return; publishing = true; toast('Publishing your garden…');
+  try {
+    const files = gardenFiles(), old = S.gardenFiles || [], n = shared().length;
+    const entries = Object.entries(files).map(([p, c]) => ({ path: 'garden/' + p, mode: '100644', type: 'blob', content: c }));
+    const gone = old.filter(p => !files[p]).map(p => ({ path: 'garden/' + p, mode: '100644', type: 'blob', sha: null }));
+    for (let tries = 0; ; tries++) {
+      const ref = await gh('/git/ref/heads/main'), head = await gh('/git/commits/' + ref.object.sha);
+      let tree;
+      try { tree = await gh('/git/trees', { method: 'POST', body: JSON.stringify({ base_tree: head.tree.sha, tree: entries.concat(gone) }) }); }
+      catch (e) { if (e.status !== 422 || !gone.length) throw e; tree = await gh('/git/trees', { method: 'POST', body: JSON.stringify({ base_tree: head.tree.sha, tree: entries }) }); }
+      const c = await gh('/git/commits', { method: 'POST', body: JSON.stringify({ message: `Garden: ${n} shared note${n === 1 ? '' : 's'}`, tree: tree.sha, parents: [ref.object.sha] }) });
+      try { await gh('/git/refs/heads/main', { method: 'PATCH', body: JSON.stringify({ sha: c.sha }) }); break; }
+      catch (e) { if (e.status !== 422 || tries > 1) throw e; } // the site moved on meanwhile: rebuild on the new tip
+    }
+    S.gardenFiles = Object.keys(files); S.gardenAt = Date.now(); save(); render();
+    toast(`Published ${n} note${n === 1 ? '' : 's'}. Live in about a minute.`);
+    if (typeof then === 'function') then();
+  } catch (e) { toast(e.message); }
+  finally { publishing = false; }
+}
+function gardenSheet() {
+  const list = shared(), wait = gardenWaiting();
+  const w = sheet('Garden', h('div', {},
+    list.length ? h('div', { class: 'list' }, list.sort((a, b) => b.upd - a.upd).map(n => h('button', { class: 'nrow', onclick: () => { w.remove(); go('notes', n.id); } },
+      h('b', {}, n.title), h('span', {}, (Math.max(n.upd, n.shareAt || 0) > (S.gardenAt || 0) ? 'Waiting · ' : 'Live · ') + (preview(n.body) || 'Empty')))))
+      : h('p', { class: 'hint' }, 'Nothing shared yet. Open a note and tap Private to share it.'),
+    h('div', { class: 'row' }, h('button', { class: 'btn go', onclick: () => { w.remove(); publishGarden(); } }, wait || !S.gardenAt ? 'Publish now' : 'Publish again'),
+      h('span', { class: 'grow' }), h('a', { class: 'btn ghost', href: GARDEN, target: '_blank', rel: 'noopener' }, 'View garden')),
+    h('p', { class: 'hint' }, 'Only shared notes leave this device. Links to private notes show as plain text. A note titled About becomes the garden’s introduction.'),
+    h('p', { class: 'hint' }, 'Each publish updates the web pages, a feed for readers and Gemini files (index.gmi) for a capsule.')),
+    `${list.length} shared · ${wait ? wait + ' waiting' : S.gardenAt ? 'all live' : 'not published yet'}`);
+}
+function ghSheet(then) {
+  const has = !!ghKey();
+  const inp = h('input', { class: 'inp', type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: has ? 'Key saved. Paste a new one to replace it' : 'github_pat_…', 'aria-label': 'GitHub key' });
+  const st = h('p', { class: 'hint tight' }, has ? 'A key is saved on this device.' : 'No key yet.');
+  const saveK = async () => {
+    const k = inp.value.trim(); if (!k) return inp.focus();
+    if (!/^(github_pat_|ghp_)/.test(k)) { st.textContent = 'That doesn’t look like a GitHub key. It starts with github_pat_.'; return; }
+    const old = ghKey(); localStorage.setItem(GK, k); st.textContent = 'Checking the key…';
+    try { await gh(''); w.remove(); toast('GitHub key saved'); if (typeof then === 'function') then(); }
+    catch (e) { if (e.status) { old ? localStorage.setItem(GK, old) : localStorage.removeItem(GK); st.textContent = e.message; } else { w.remove(); toast('Key saved. Could not check it right now.'); if (typeof then === 'function') then(); } }
+  };
+  const w = sheet('Garden key', h('div', {}, inp, st,
+    h('div', { class: 'row' }, h('button', { class: 'btn go', onclick: saveK }, 'Save key'), h('span', { class: 'grow' }),
+      has ? h('button', { class: 'btn ghost', onclick: () => { localStorage.removeItem(GK); w.close(); toast('GitHub key removed'); } }, 'Remove') : null),
+    h('p', { class: 'hint' }, 'Make one at ', h('a', { href: 'https://github.com/settings/personal-access-tokens/new', target: '_blank', rel: 'noopener' }, 'GitHub › Fine-grained tokens'),
+      ': only the gtkd321/frequent repository, with Contents set to Read and write. It stays in this browser only: not in backups, exports or the site.')),
+    'Publishing writes your shared notes to the Frequent site.');
+  setTimeout(() => inp.focus(), 30);
+}
+
+// Replies and links from other sites arrive through webmention.io. Checked at most every 6 hours.
+async function pullMentions(force) {
+  const live = shared().filter(n => pubFiles().includes(gardenSlug(n) + '.html'));
+  if (!live.length || (!force && Date.now() - (S.mentionsAt || 0) < 6 * 36e5)) return 0;
+  S.mentionsAt = Date.now(); S.mentionSeen = S.mentionSeen || []; let added = 0;
+  const verb = { 'in-reply-to': 'replied to', 'like-of': 'liked', 'repost-of': 'shared', 'bookmark-of': 'bookmarked', 'mention-of': 'mentioned' };
+  for (const n of live) {
+    try {
+      const r = await fetch('https://webmention.io/api/mentions.jf2?per-page=50&target=' + encodeURIComponent(noteUrl(n))); if (!r.ok) continue;
+      for (const x of (await r.json()).children || []) {
+        const id = String(x['wm-id'] || x.url); if (S.mentionSeen.includes(id)) continue; S.mentionSeen.push(id);
+        const who = x.author?.name || (x.author?.url || x.url || 'Someone').replace(/^https?:\/\//, '').split('/')[0];
+        const said = String(x.content?.text || x.summary || '').trim().slice(0, 400);
+        capture(`${who} ${verb[x['wm-property']] || 'linked to'} [[${n.title}]]${said ? '\n> ' + said.replace(/\n+/g, ' ') : ''}\n${x.url || ''}`, 'web'); added++;
+      }
+    } catch (e) { /* offline: try again later */ }
+  }
+  S.mentionSeen = S.mentionSeen.slice(-500); save();
+  if (added) { render(); toast(`${added} new from other sites`); }
+  return added;
+}
+
+// Find kin: only when you ask, for one note. Searches built from the note's title and tags,
+// plus an optional Claude pass that names people and projects to check.
+const KIN_PROMPT = `You help the user find people, projects and communities working on the same ideas as one of their notes.
+Return ONLY a JSON array with one note: [{"title": "Kin: <short topic>", "body": "..."}]
+Body rules:
+- 4 to 8 "- " bullets. Each names a real person, project, community, forum or publication, says in a few words why it connects, and where to find it (site name or URL if you are sure).
+- Prefer practitioners who share their work openly: digital gardens, blogs, gemlogs, open-source projects, small forums, field schools.
+- Only name things you are confident exist. End every bullet with "(check)".
+- Finish with one line ending in "?" that asks which lead to follow up.
+- Use only "- " bullets, [[links]] to existing note titles, #tags and "?" lines. Plain, short sentences.`;
+function findKin(n) {
+  const tags = tagsOf(n.body).slice(0, 4), words = n.title.replace(/[^\p{L}\p{N}\s-]/gu, ' ').trim();
+  const terms = [words, ...tags.filter(t => !low(words).includes(t))].join(' ').trim();
+  const ddg = x => 'https://duckduckgo.com/?q=' + encodeURIComponent(x);
+  const link = (label, href, sub) => h('a', { class: 'nrow', href, target: '_blank', rel: 'noopener' }, h('b', {}, label), h('span', {}, sub));
+  const w = sheet('Find kin', h('div', {},
+    h('div', { class: 'list' },
+      link('Digital gardens', ddg(`${terms} digital garden`), 'Personal note sites on this topic'),
+      link('Blogs and gemlogs', ddg(`${terms} blog OR gemlog`), 'Long-form writing by practitioners'),
+      link('Forums', 'https://hn.algolia.com/?q=' + encodeURIComponent(terms), 'Discussions on Hacker News'),
+      ...tags.map(t => link('#' + t + ' on the Fediverse', 'https://mastodon.social/tags/' + encodeURIComponent(t), 'Recent posts with this tag'))),
+    h('div', { class: 'row' }, h('button', { class: 'btn go', onclick: async () => {
+      if (!claudeKey()) { w.remove(); return claudeSheet(() => findKin(n)); }
+      if (busy) return; busy = true; w.remove(); toast('Asking Claude who works on this…');
+      try { const out = await askClaude(`# ${n.title}\n${n.body}`, KIN_PROMPT, 'Note');
+        for (const k of out.slice(0, 1)) capture(`# ${k.title}\n${k.body}\n\nFrom [[${n.title}]]`, 'claude');
+        save(); render(); toast(out.length ? 'Leads are in your inbox' : 'Claude found no clear leads');
+      } catch (e) { toast(e.message); } finally { busy = false; }
+    } }, 'Ask Claude for leads'), h('span', { class: 'grow' })),
+    h('p', { class: 'hint' }, 'Searches use this note’s title and tags. Claude’s leads arrive in your inbox to check before you reach out.')),
+    `Looking for: ${terms}`);
+}
 
 plantSeeds();
 pullOrbit();
 render();
+pullMentions();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
