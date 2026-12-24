@@ -1,7 +1,7 @@
 // Frequent Workouts: works offline in the gym after the first visit. Network first for the page, cache first for
 // versioned files. Only this app's cache is touched.
-const CACHE = 'frequent-workouts-8';
-const FILES = ['./', 'index.html', 'style.css?v=7', 'weigh.js?v=7', 'calm.js?v=7', 'app.js?v=7', 'tendon.js?v=8', '../orbit.js?v=1', 'lib/xlsx.full.min.js', 'icon.svg', 'icon-180.png', 'icon-192.png', 'manifest.webmanifest'];
+const CACHE = 'frequent-workouts-9';
+const FILES = ['./', 'index.html', 'style.css?v=8', 'weigh.js?v=7', 'calm.js?v=7', 'gym.js?v=1', 'app.js?v=8', 'tendon.js?v=8', 'morning.js?v=1', '../orbit.js?v=1', 'lib/xlsx.full.min.js', 'icon.svg', 'icon-180.png', 'icon-192.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).catch(() => {})); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('frequent-workouts-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

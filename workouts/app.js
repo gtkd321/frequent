@@ -24,6 +24,7 @@ const niceDay = d => { const t = ymd(); if (d === t) return 'Today'; if (d === a
 const REGIONS = { legs: 'Legs & knees', back: 'Back & posture', push: 'Push & arms', core: 'Core', cardio: 'Cardio', mob: 'Mobility' };
 const LIB = [
   ['legpress', 'Leg press', 'legs', 'load', [140, 15, 3], 'Feet hip-width on the platform. Lower until your knees reach about 90°, then press through the whole foot.'],
+  ['hack', 'Hack squat', 'legs', 'load', [195, 10, 3], 'Back and hips flat on the pad, feet shoulder-width. Lower only as far as your knees feel good, then press through the whole foot.'],
   ['splitsq', 'Smith machine split squat', 'legs', 'load', [95, 8, 3], 'Long stance. Drop the back knee straight down; the front heel stays planted.'],
   ['deadlift', 'Deadlift', 'legs', 'load', [95, 15, 1], 'Hinge at the hips, keep the bar close to your legs and push the floor away.'],
   ['legcurl', 'Seated leg curl', 'legs', 'load', [47.5, 12, 3], 'Pad just above the heels. Curl, squeeze, and return slowly.'],
@@ -93,7 +94,7 @@ const twistsFor = ex => ex.id === 'breathe' ? ['Standard', 'After a workout', 'B
 
 // ---------- Saved progress ----------
 const KEY = 'fwo';
-const blank = () => ({ v: 1, log: [], custom: [], weigh: [], skip: 0, skipDay: '' });
+const blank = () => ({ v: 1, log: [], custom: [], weigh: [], base: {}, work: {}, five: null, skip: 0, skipDay: '' });
 let S = blank();
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') S = Object.assign(blank(), s); } catch (e) { /* keep the old text untouched */ }
 let saveT = 0;
@@ -135,23 +136,30 @@ function fmtSet(ex, e) {
 }
 const startOf = ex => ex.k === 'time' ? { m: ex.d[0] } : { w: ex.d[0], r: ex.d[1], s: ex.d[2] };
 
-function addLog(ex, vals, twist, feel, note) {
+// Save one entry. A log for an earlier day keeps the moment you typed it in "at".
+function makeEntry(ex, vals, twist, feel, note, day) {
   const p = pointsFor(ex, twist);
   const e = Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: ymd(), t: Date.now(), ex: ex.id, tw: twist, p: p.n, why: p.why }, vals);
   if (feel) e.f = feel; if (note) e.note = note;
-  S.log.push(e); save(); paintMo(true);
+  if (day && day !== ymd()) { e.d = day; e.at = e.t; e.t = new Date(day + 'T12:00').getTime(); }
+  S.log.push(e); S.log.sort((a, b) => a.t - b.t); save();
   // Orbit: tell Frequent Notes about firsts and notes. Plain repeats stay here.
   if (window.Orbit) {
     const tw = twist !== 'Standard' ? ` (${twist.toLowerCase()})` : '';
     if (p.why === 'new exercise' || p.why === 'new twist') Orbit.send('workouts', `First time: ${ex.n}${tw}, ${fmtSet(ex, e)}.${note ? ' ' + note : ''}`, { tags: ['training', p.why === 'new exercise' ? 'new-exercise' : 'new-twist'], key: e.id });
     else if (note) Orbit.send('workouts', `${ex.n}${tw}, ${fmtSet(ex, e)}: ${note}`, { tags: ['training'], key: e.id });
   }
+  return e;
+}
+function addLog(ex, vals, twist, feel, note) {
+  const e = makeEntry(ex, vals, twist, feel, note); const p = { n: e.p, why: e.why };
+  paintMo(true);
   toast(`+${p.n} momentum${p.why ? ' · ' + p.why : ''}`, () => { S.log = S.log.filter(x => x.id !== e.id); save(); paintMo(); render(); toast('Removed'); });
   render();
 }
 function quickLog(ex) {
   const last = lastOf(ex.id);
-  const vals = last ? (ex.k === 'time' ? { m: last.m } : { w: last.w, r: last.r, s: last.s }) : startOf(ex);
+  const vals = nextVals(ex);
   // A skip only lasts for that day; on a new day the burnout comes back.
   const lb = last && (last.bo || (last.d !== ymd() ? lastBurn(ex.id) : null));
   if (ex.k === 'load' && lb) vals.bo = { w: burnW(ex, vals.w), r: lb.r };
@@ -165,13 +173,12 @@ function quickLog(ex) {
 const WARM = [[0.5, 10], [0.7, 5]];
 const bestOf = id => entriesFor(id).reduce((m, e) => Math.max(m, e.w || 0), 0);
 const roundW = w => { const st = w < 40 ? 2.5 : 5; return Math.max(st, Math.round(w / st) * st); };
-// Barbell lifts never warm up below the empty 45 lb bar.
-const BAR = ['zercher', 'deadlift'];
-const warmSets = (max, bar) => WARM.map(([f, r]) => ({ pct: Math.round(f * 100), w: bar ? Math.max(45, roundW(max * f)) : roundW(max * f), r }));
+// Never below the starting weight of the bar or machine (gym.js).
+const warmSets = (ex, max) => WARM.map(([f, r]) => ({ pct: Math.round(f * 100), w: loadable(ex, max * f), r }));
 // ---------- Burnout: after the working sets, half the weight for as many reps as you can ----------
 // Standard for every weighted exercise. It is on by default; "Skip today" turns it off for one log.
 const BURN = { pct: 0.5, reps: 20 };
-const burnW = (ex, w) => BAR.includes(ex.id) ? Math.max(45, roundW(w * BURN.pct)) : roundW(w * BURN.pct);
+const burnW = (ex, w) => loadable(ex, w * BURN.pct);
 const lastBurn = id => { for (let i = S.log.length - 1; i >= 0; i--) if (S.log[i].ex === id && S.log[i].bo) return S.log[i].bo; return null; };
 function burnBox(ex, getW, st) {
   const box = h('div', { class: 'burn' });
@@ -180,7 +187,7 @@ function burnBox(ex, getW, st) {
     const toggle = h('button', { class: 'chip' + (st.on ? ' on' : ''), type: 'button', 'aria-pressed': String(st.on), text: st.on ? '✓ Burnout' : 'Skipped today', onclick: () => { st.on = !st.on; paint(); } });
     box.replaceChildren(
       h('p', { class: 'lab', text: 'Then a burnout · light weight, high reps' }),
-      h('div', { class: 'burn-r' }, toggle, h('span', { class: 'hint', text: st.on ? `${fmtNum(w)} lb, as many as you can (aim ${BURN.reps}+)` : 'Tap to add it back' })),
+      h('div', { class: 'burn-r' }, toggle, h('span', { class: 'hint', text: st.on ? `${fmtW(ex, w)}, as many as you can (aim ${BURN.reps}+)` : 'Tap to add it back' })),
       ...(st.on ? [h('div', { class: 'steps one' }, stepper('Burnout reps', st.r, 1, 1, x => st.r = x))] : []));
   };
   paint(); box.repaint = paint; return box;
@@ -193,9 +200,9 @@ function warmBox(ex, getW) {
     if (!(max > 0)) { box.hidden = true; return; } box.hidden = false;
     box.replaceChildren(
       h('p', { class: 'lab', text: `Warm up first · of your ${fmtNum(max)} lb max` }),
-      h('div', { class: 'chips' }, warmSets(max, BAR.includes(ex.id)).map((x, i) => h('button', {
+      h('div', { class: 'chips' }, warmSets(ex, max).map((x, i) => h('button', {
         class: 'chip' + (ticked.has(i) ? ' on' : ''), type: 'button', 'aria-pressed': String(ticked.has(i)),
-        text: `${ticked.has(i) ? '✓ ' : ''}${x.pct}% · ${BAR.includes(ex.id) && x.w === 45 ? 'empty bar' : fmtNum(x.w) + ' lb'} × ${x.r}`,
+        text: `${ticked.has(i) ? '✓ ' : ''}${x.pct}% · ${fmtW(ex, x.w)} × ${x.r}`,
         onclick: () => { ticked.has(i) ? ticked.delete(i) : ticked.add(i); paint(); } }))));
   };
   paint(); box.repaint = paint; return box;
@@ -255,7 +262,7 @@ const main = $('#main');
 const show = (...kids) => main.replaceChildren(...kids.flat().filter(k => k != null && k !== false));
 function exRow(ex, opts = {}) {
   const st = status(ex.id); const last = lastOf(ex.id);
-  const detail = opts.detail || (last ? `${fmtSet(ex, last)}${last.tw && last.tw !== 'Standard' ? ' · ' + last.tw : ''}` : `Start: ${fmtSet(ex, startOf(ex))}`);
+  const detail = opts.detail || (last ? `${fmtSet(ex, Object.assign({}, last, nextVals(ex)))}${last.tw && last.tw !== 'Standard' ? ' · ' + last.tw : ''}` : `Start: ${fmtSet(ex, nextVals(ex))}`);
   return h('div', { class: 'ex' },
     h('i', { class: 'dot ' + st, title: STATUS_TXT[st], 'aria-label': STATUS_TXT[st] }),
     h('button', { class: 'name', type: 'button', onclick: () => sheet(ex) }, h('b', { text: ex.n }), h('span', { text: detail })),
@@ -292,7 +299,7 @@ function today() {
     card = h('section', { class: 'new' },
       h('p', { class: 'k', text: `Try something new · +${PTS.log + PTS.newEx}` }),
       h('h3', { text: ex.n }),
-      h('p', { class: 'reg', text: REGIONS[ex.g] + (ex.k === 'time' ? '' : ' · start with ' + fmtSet(ex, startOf(ex))) }),
+      h('p', { class: 'reg', text: REGIONS[ex.g] + (ex.k === 'time' ? '' : ' · start with ' + fmtSet(ex, nextVals(ex))) }),
       h('p', { class: 'cue', text: ex.cue }),
       h('div', { class: 'row' },
         h('button', { class: 'btn green', type: 'button', text: 'I tried it', onclick: () => sheet(ex) }),
@@ -315,7 +322,7 @@ function today() {
   // Today
   const todays = S.log.filter(e => e.d === t);
   show(
-    mom, calmCard(), weighRow(), card,
+    fiveCard(), mom, calmCard(), weighRow(), card,
     h('h2', { text: 'Your frequent' }), favBox,
     fav.length ? h('p', { class: 'hint', text: '+ Log repeats what you did last time. Tap a name to change weight, reps or the twist.' }) : null,
     todays.length ? h('h2', { text: `Today · ${todayN} logged` }) : null,
@@ -402,7 +409,7 @@ function stepper(label, val, step, min, onChange) {
 function sheet(ex, presetTwist) {
   closeSheet(); $('#toast').classList.remove('on');
   const last = lastOf(ex.id); const prev = entriesFor(ex.id);
-  const v = last ? (ex.k === 'time' ? { m: last.m } : { w: last.w, r: last.r, s: last.s }) : startOf(ex);
+  const v = nextVals(ex);
   let twist = presetTwist || (last && last.tw) || 'Standard', feel = '';
   const done = new Set(prev.map(e => e.tw || 'Standard'));
   const preview = h('div', { class: 'preview', 'aria-live': 'polite' });
@@ -422,11 +429,14 @@ function sheet(ex, presetTwist) {
 
   const reps = ex.u === 'sec' ? 'Seconds' : ex.u === 'lengths' ? 'Lengths' : 'Reps';
   let warm = null, burn = null;
+  const loadT = h('span'); const paintLoad = () => { loadT.textContent = perSide(ex, v.w) || 'Plates on a machine or bar?'; };
+  const loadLine = ex.k === 'load' ? h('div', { class: 'load-l' }, loadT, h('button', { class: 'linkb', type: 'button', text: 'Set weights', onclick: () => weightsSheet(ex, () => sheet(ex, twist)) })) : null;
+  paintLoad();
   const lb = lastBurn(ex.id); const bst = { on: true, r: lb ? lb.r : BURN.reps };
   const steps = ex.k === 'time'
     ? h('div', { class: 'steps' }, stepper('Minutes', v.m, 1, 1, x => v.m = x))
     : h('div', { class: 'steps' },
-      ex.k === 'load' ? stepper('Pounds', v.w, 5, 0, x => { v.w = x; if (warm) warm.repaint(); if (burn) burn.repaint(); }) : null,
+      ex.k === 'load' ? stepper('Pounds', v.w, 5, 0, x => { v.w = x; paintLoad(); if (warm) warm.repaint(); if (burn) burn.repaint(); }) : null,
       stepper(reps, v.r, ex.u === 'sec' ? 5 : 1, 1, x => v.r = x),
       stepper('Sets', v.s, 1, 1, x => v.s = x));
 
@@ -438,7 +448,7 @@ function sheet(ex, presetTwist) {
     h('div', { class: 'sh-h' }, h('h2', { text: ex.n }), h('button', { class: 'close', type: 'button', 'aria-label': 'Close', text: '×', onclick: closeSheet })),
     h('p', { class: 'sh-cue', text: ex.cue || REGIONS[ex.g] }),
     last ? h('p', { class: 'sh-last', text: `Last time (${niceDay(last.d).toLowerCase()}): ${fmtSet(ex, last)}${last.tw && last.tw !== 'Standard' ? ' · ' + last.tw : ''}. Logged on ${daysOf(ex.id)} day${daysOf(ex.id) === 1 ? '' : 's'}.` }) : null,
-    warm, steps, burn,
+    warm, steps, loadLine, burn,
     h('p', { class: 'lab', text: 'Twist' }), twistBox,
     h('details', { class: 'more' }, h('summary', { text: 'How it felt, notes, your own twist' }),
       h('p', { class: 'lab', text: 'How it felt' }), feelBox,
@@ -497,6 +507,8 @@ function restore(file) {
     const wids = new Set((S.weigh || []).map(e => e.id)); S.weigh = S.weigh || []; for (const e of b.weigh || []) if (e && e.id && !wids.has(e.id)) S.weigh.push(e);
     S.weigh.sort((a, c) => a.t - c.t);
     const cids = new Set(S.custom.map(e => e.id)); for (const e of b.custom || []) if (!cids.has(e.id)) S.custom.push(e);
+    S.base = Object.assign({}, b.base, S.base);
+    S.work = S.work || {}; for (const [id, x] of Object.entries(b.work || {})) if (x && (!S.work[id] || x.t > S.work[id].t)) S.work[id] = x;
     save(); paintMo(); render(); toast('Backup added. Nothing was erased.');
   }).catch(() => toast('That file is not a Frequent Workouts backup.'));
 }
